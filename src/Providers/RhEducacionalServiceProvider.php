@@ -17,6 +17,9 @@ class RhEducacionalServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/rh.php', 'rh');
+
+        // Fora de runningInConsole(): o check do Ambiente Laguna (HTTP) usa Artisan::all().
+        $this->commands([RhDemoCommand::class]);
     }
 
     public function boot(): void
@@ -47,7 +50,6 @@ class RhEducacionalServiceProvider extends ServiceProvider
             } elseif (! class_exists(\App\Support\Tenancy\PackageTenant::class)) {
                 $this->loadMigrationsFrom($root.'/database/migrations');
             }
-            $this->commands([RhDemoCommand::class]);
         }
 
         Route::middleware([
