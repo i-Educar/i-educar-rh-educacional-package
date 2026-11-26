@@ -1,0 +1,268 @@
+@extends('rh::layout')
+
+@section('titulo', 'Servidor')
+@section('migalha', 'Servidor #'.$servidor['id'])
+@section('titulo-tela', $servidor['nome'])
+@section('icone-tela', 'fa-id-badge')
+@section('lead', 'Ficha funcional completa')
+
+@section('acoes-topo')
+    @if($podeGravar)
+        <a href="{{ url('/rh-educacional/servidores/'.$servidor['id'].'/edit') }}" class="botao">
+            <i class="fa fa-edit"></i> Editar
+        </a>
+        <form method="post" action="{{ url('/rh-educacional/servidores/'.$servidor['id']) }}" style="display:inline">
+            @csrf
+            @method('DELETE')
+            <button type="submit" class="botao claro" onclick="return confirm('Desativar este servidor? Esta ação marca ativo=0.')">
+                <i class="fa fa-ban"></i> Desativar
+            </button>
+        </form>
+    @endif
+    <a href="{{ url('/rh-educacional/servidores') }}" class="botao claro">
+        <i class="fa fa-arrow-left"></i> Voltar
+    </a>
+@endsection
+
+@section('foco')
+@include('rh::partials.aviso-regra', [
+    'titulo' => 'Ficha do servidor',
+    'texto' => 'Cadastro funcional vinculado à pessoa física. Use esta ficha para editar dados, acompanhar lotações/afastamentos, anexar arquivos e emitir declarações.',
+    'impacto' => 'Altera disponibilidade na escola, diário, Educacenso e documentos oficiais emitidos.',
+    'regra' => 'Desativar marca ativo=0 (soft-delete). Lotações e afastamentos continuam no histórico.',
+    'icone' => 'fa-id-badge',
+])
+@endsection
+
+@section('conteudo')
+<div class="bloco">
+    <h2><i class="fa fa-user"></i> Dados funcionais</h2>
+    <dl style="display:grid;grid-template-columns:auto 1fr;gap:8px 16px;max-width:600px">
+        <dt><strong>ID funcional</strong></dt>
+        <dd>{{ $servidor['id'] }}</dd>
+
+        <dt><strong>Nome</strong></dt>
+        <dd>{{ $servidor['nome'] }}</dd>
+
+        <dt><strong>CPF</strong></dt>
+        <dd>{{ $servidor['cpf'] ? preg_replace('/(\d{3})(\d{3})(\d{3})(\d{2})/', '$1.$2.$3-$4', $servidor['cpf']) : '—' }}</dd>
+
+        <dt><strong>Sexo</strong></dt>
+        <dd>{{ $servidor['sexo'] === 'M' ? 'Masculino' : ($servidor['sexo'] === 'F' ? 'Feminino' : '—') }}</dd>
+
+        <dt><strong>Data de nascimento</strong></dt>
+        <dd>@soData($servidor['data_nasc'])</dd>
+
+        <dt><strong>Carga horária</strong></dt>
+        <dd>{{ $servidor['carga_horaria'] ?? '—' }}h semanais</dd>
+
+        <dt><strong>Situação</strong></dt>
+        <dd><span class="badge {{ $servidor['ativo'] ? 'ok' : 'fail' }}">{{ $servidor['ativo'] ? 'Ativo' : 'Inativo' }}</span></dd>
+
+        <dt><strong>Cadastro</strong></dt>
+        <dd>@dataAbs($servidor['data_cadastro'])</dd>
+    </dl>
+</div>
+
+<div class="bloco">
+    <h2><i class="fa fa-building"></i> Lotações ({{ count($servidor['lotacoes']) }})</h2>
+    @if(count($servidor['lotacoes']) > 0)
+        <div style="overflow-x:auto">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Escola</th>
+                        <th>Cargo</th>
+                        <th>Matrícula</th>
+                        <th>Início</th>
+                        <th>Fim</th>
+                        <th>Carga</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($servidor['lotacoes'] as $lot)
+                        <tr>
+                            <td>{{ $lot['escola'] }}</td>
+                            <td>{{ $lot['cargo'] ?? '—' }}</td>
+                            <td>{{ $lot['matricula'] ?? '—' }}</td>
+                            <td>@soData($lot['inicio'])</td>
+                            <td>@soData($lot['fim'])</td>
+                            <td>{{ $lot['carga'] ?? '—' }}h</td>
+                            <td><span class="badge {{ $lot['ativo'] ? 'ok' : 'warn' }}">{{ $lot['ativo'] ? 'Ativa' : 'Encerrada' }}</span></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @else
+        <p style="color:var(--suave);font-style:italic">Nenhuma lotação registrada.</p>
+    @endif
+</div>
+
+<div class="bloco">
+    <h2><i class="fa fa-calendar-times-o"></i> Afastamentos ({{ count($servidor['afastamentos']) }})</h2>
+    @if(count($servidor['afastamentos']) > 0)
+        <div style="overflow-x:auto">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Motivo</th>
+                        <th>Data de saída</th>
+                        <th>Data de retorno</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($servidor['afastamentos'] as $afa)
+                        <tr>
+                            <td>{{ $afa['motivo'] }}</td>
+                            <td>@soData($afa['data_saida'])</td>
+                            <td>@if($afa['data_retorno']) @soData($afa['data_retorno']) @else Em andamento @endif</td>
+                            <td><span class="badge {{ $afa['ativo'] ? 'warn' : 'ok' }}">{{ $afa['ativo'] && !$afa['data_retorno'] ? 'Afastado' : 'Concluído' }}</span></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @else
+        <p style="color:var(--suave);font-style:italic">Nenhum afastamento registrado.</p>
+    @endif
+</div>
+
+<div class="bloco">
+    <h2><i class="fa fa-paperclip"></i> Anexos ({{ count($anexos ?? []) }})</h2>
+    @include('rh::partials.aviso-regra', [
+        'titulo' => 'Arquivos do dossiê',
+        'texto' => 'PDF, JPG, PNG ou DOCX até 10 MB. Ficam no dossiê digital do servidor (storage interno).',
+        'impacto' => 'Não substitui protocolo oficial da SME; serve de evidência no RH escolar.',
+        'icone' => 'fa-paperclip',
+        'cor' => '#0f766e',
+    ])
+    @if(($podeGravar ?? false))
+        <form method="post" action="{{ url('/rh-educacional/servidores/'.$servidor['id'].'/anexos') }}" enctype="multipart/form-data" class="form-grid" style="margin-bottom:16px">
+            @csrf
+            <label>Título
+                <input type="text" name="titulo" required maxlength="180" placeholder="Ex.: Atestado médico — mar/2026">
+            </label>
+            <label>Tipo
+                <select name="tipo">
+                    <option value="documento">Documento</option>
+                    <option value="contrato">Contrato</option>
+                    <option value="atestado">Atestado</option>
+                    <option value="afastamento">Afastamento</option>
+                    <option value="outro">Outro</option>
+                </select>
+            </label>
+            <label>Arquivo
+                <input type="file" name="arquivo" required accept=".pdf,.jpg,.jpeg,.png,.docx,application/pdf,image/*">
+            </label>
+            <div style="align-self:end">
+                <button type="submit" class="botao"><i class="fa fa-upload"></i> Anexar</button>
+            </div>
+        </form>
+    @endif
+    @if(!empty($anexos))
+        <div style="overflow-x:auto">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Título</th>
+                        <th>Tipo</th>
+                        <th>Tamanho</th>
+                        <th>Enviado em</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($anexos as $ax)
+                        <tr>
+                            <td>{{ $ax['titulo'] }}</td>
+                            <td>{{ $ax['tipo'] }}</td>
+                            <td>{{ number_format(($ax['tamanho'] ?? 0) / 1024, 1, ',', '.') }} KB</td>
+                            <td>@dataAbs($ax['uploaded_at'] ?? null)</td>
+                            <td style="white-space:nowrap">
+                                <a class="botao claro" href="{{ url('/rh-educacional/servidores/'.$servidor['id'].'/anexos/'.$ax['id'].'/download') }}"><i class="fa fa-download"></i></a>
+                                @if($podeGravar ?? false)
+                                    <form method="post" action="{{ url('/rh-educacional/servidores/'.$servidor['id'].'/anexos/'.$ax['id']) }}" style="display:inline" onsubmit="return confirm('Excluir este anexo?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="botao claro"><i class="fa fa-trash"></i></button>
+                                    </form>
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @else
+        <p style="color:var(--suave);font-style:italic">Nenhum anexo neste dossiê.</p>
+    @endif
+</div>
+
+<div class="bloco">
+    <h2><i class="fa fa-file-pdf-o"></i> Documentos disponíveis</h2>
+    @include('rh::partials.aviso-regra', [
+        'titulo' => 'Emissão institucional',
+        'texto' => 'Gera PDF com cabeçalho/QR pela Exportação unificada (declaração de vínculo, lotação, afastamento e ficha).',
+        'impacto' => 'Documento oficial para protocolo interno; não altera cadastro.',
+        'icone' => 'fa-file-pdf-o',
+        'cor' => '#7f1d1d',
+    ])
+    <p style="color:var(--suave);margin-bottom:12px">Escolha o tipo e baixe o PDF.</p>
+    <div class="atalhos">
+        <form method="post" action="{{ url('/rh-educacional/servidores/'.$servidor['id'].'/documentos') }}" style="margin:0">
+            @csrf
+            <input type="hidden" name="tipo" value="vinculo">
+            <input type="hidden" name="formato" value="pdf">
+            <button type="submit" class="botao claro" style="display:flex;align-items:center;gap:8px;width:100%;justify-content:flex-start">
+                <i class="fa fa-file-pdf-o" style="font-size:1.5rem;color:var(--cor)"></i>
+                <div style="text-align:left">
+                    <strong>Declaração de vínculo</strong>
+                    <small style="display:block;font-weight:400">Atesta vínculo funcional ativo</small>
+                </div>
+            </button>
+        </form>
+
+        <form method="post" action="{{ url('/rh-educacional/servidores/'.$servidor['id'].'/documentos') }}" style="margin:0">
+            @csrf
+            <input type="hidden" name="tipo" value="lotacao">
+            <input type="hidden" name="formato" value="pdf">
+            <button type="submit" class="botao claro" style="display:flex;align-items:center;gap:8px;width:100%;justify-content:flex-start">
+                <i class="fa fa-building" style="font-size:1.5rem;color:var(--cor)"></i>
+                <div style="text-align:left">
+                    <strong>Comprovante de lotação</strong>
+                    <small style="display:block;font-weight:400">Lista lotações ativas</small>
+                </div>
+            </button>
+        </form>
+
+        <form method="post" action="{{ url('/rh-educacional/servidores/'.$servidor['id'].'/documentos') }}" style="margin:0">
+            @csrf
+            <input type="hidden" name="tipo" value="afastamento">
+            <input type="hidden" name="formato" value="pdf">
+            <button type="submit" class="botao claro" style="display:flex;align-items:center;gap:8px;width:100%;justify-content:flex-start">
+                <i class="fa fa-calendar-times-o" style="font-size:1.5rem;color:var(--cor)"></i>
+                <div style="text-align:left">
+                    <strong>Declaração de afastamento</strong>
+                    <small style="display:block;font-weight:400">Histórico de licenças</small>
+                </div>
+            </button>
+        </form>
+
+        <form method="post" action="{{ url('/rh-educacional/servidores/'.$servidor['id'].'/documentos') }}" style="margin:0">
+            @csrf
+            <input type="hidden" name="tipo" value="ficha">
+            <input type="hidden" name="formato" value="pdf">
+            <button type="submit" class="botao claro" style="display:flex;align-items:center;gap:8px;width:100%;justify-content:flex-start">
+                <i class="fa fa-id-card-o" style="font-size:1.5rem;color:var(--cor)"></i>
+                <div style="text-align:left">
+                    <strong>Ficha funcional resumida</strong>
+                    <small style="display:block;font-weight:400">Dados + histórico completo</small>
+                </div>
+            </button>
+        </form>
+    </div>
+</div>
+@endsection
