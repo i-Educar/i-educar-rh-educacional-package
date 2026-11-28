@@ -5,15 +5,16 @@ namespace iEducar\Packages\BuritiRhEducacional\Services;
 use iEducar\Packages\BuritiRhEducacional\Support\Acesso;
 use iEducar\Packages\BuritiRhEducacional\Support\NucleoTabela;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 /**
- * CRUD completo de lotações em pmieducar.servidor_alocacao.
+ * CRUD de lotações em pmieducar.servidor_alocacao (schema real do núcleo).
  */
 final class LotacoesService
 {
     /**
-     * @return list<array{id:int,servidor:string,servidor_id:int,escola:string,escola_id:int,cargo:?string,matricula:?string,inicio:string,fim:?string,carga:?float,ativo:bool}>
+     * @return list<array{id:int,servidor:string,servidor_id:int,escola:string,escola_id:int,cargo:?string,matricula:?string,inicio:string,fim:?string,carga:?string,ativo:bool}>
      */
     public function listar(int $limite = 100): array
     {
@@ -34,20 +35,33 @@ final class LotacoesService
                 ->leftJoin('cadastro.juridica as j', 'j.idpes', '=', 'e.ref_idpes')
                 ->where('s.ativo', 1)
                 ->orderByDesc('a.data_admissao')
-                ->limit($limite)
-                ->select([
-                    'a.cod_servidor_alocacao as id',
-                    'p.nome as servidor',
-                    's.cod_servidor as servidor_id',
-                    'j.fantasia as escola',
-                    'e.cod_escola as escola_id',
-                    'a.cargo',
-                    'a.matricula',
-                    'a.data_admissao as inicio',
-                    'a.data_saida as fim',
-                    'a.carga_horaria as carga',
-                    'a.ativo',
-                ]);
+                ->limit($limite);
+
+            $select = [
+                'a.cod_servidor_alocacao as id',
+                'p.nome as servidor',
+                's.cod_servidor as servidor_id',
+                'j.fantasia as escola',
+                'e.cod_escola as escola_id',
+                'a.data_admissao as inicio',
+                'a.data_saida as fim',
+                'a.carga_horaria as carga',
+                'a.ativo',
+            ];
+
+            if ($this->temColuna('pmieducar.servidor_alocacao', 'ref_cod_servidor_funcao')
+                && NucleoTabela::existe('pmieducar.servidor_funcao')
+                && NucleoTabela::existe('pmieducar.funcao')) {
+                $q->leftJoin('pmieducar.servidor_funcao as sf', 'sf.cod_servidor_funcao', '=', 'a.ref_cod_servidor_funcao')
+                    ->leftJoin('pmieducar.funcao as f', 'f.cod_funcao', '=', 'sf.ref_cod_funcao');
+                $select[] = 'f.nm_funcao as cargo';
+                $select[] = 'sf.matricula as matricula';
+            } else {
+                $select[] = DB::raw('NULL::text as cargo');
+                $select[] = DB::raw('NULL::text as matricula');
+            }
+
+            $q->select($select);
 
             if ($escolas !== null) {
                 $q->whereIn('a.ref_cod_escola', $escolas);
@@ -59,11 +73,11 @@ final class LotacoesService
                 'servidor_id' => (int) $r->servidor_id,
                 'escola' => (string) ($r->escola ?? 'Escola'),
                 'escola_id' => (int) $r->escola_id,
-                'cargo' => isset($r->cargo) && $r->cargo !== null ? (string) $r->cargo : null,
-                'matricula' => isset($r->matricula) && $r->matricula !== null ? (string) $r->matricula : null,
+                'cargo' => isset($r->cargo) && $r->cargo !== null && $r->cargo !== '' ? (string) $r->cargo : null,
+                'matricula' => isset($r->matricula) && $r->matricula !== null && $r->matricula !== '' ? (string) $r->matricula : null,
                 'inicio' => substr((string) ($r->inicio ?? ''), 0, 10),
                 'fim' => $r->fim ? substr((string) $r->fim, 0, 10) : null,
-                'carga' => $r->carga !== null ? (float) $r->carga : null,
+                'carga' => self::formatarCarga($r->carga ?? null),
                 'ativo' => (bool) ($r->ativo ?? false),
             ])->all();
         } catch (Throwable) {
@@ -72,7 +86,59 @@ final class LotacoesService
     }
 
     /**
-     * @param  array{servidor_id:int,escola_id:int,cargo?:string,matricula?:string,data_admissao?:string,carga_horaria?:float,ano?:int,periodo?:string,hora_inicial?:string,hora_final?:string}  $dados
+     * Docentes distintos com vínculo em modules.professor_turma no ano.
+     *
+     * @return list<array{servidor_id:int,nome:string,turmas:int,turmas_nomes:string}>
+     */
+    public function listarDocentesEmTurma(?int $ano = null): array
+    {
+        $ano ??= (int) date('Y');
+        if (! Schema::hasTable('modules.professor_turma')) {
+            return [];
+        }
+
+        try {
+            $escolas = Acesso::escolasDoUsuario();
+            if ($escolas !== null && $escolas === []) {
+                return [];
+            }
+
+            $q = DB::table('modules.professor_turma as pt')
+                ->leftJoin('cadastro.pessoa as p', 'p.idpes', '=', 'pt.servidor_id')
+                ->leftJoin('pmieducar.turma as t', 't.cod_turma', '=', 'pt.turma_id')
+                ->where('pt.ano', $ano)
+                ->groupBy('pt.servidor_id', 'p.nome')
+                ->orderBy('p.nome')
+                ->select([
+                    'pt.servidor_id',
+                    'p.nome',
+                    DB::raw('COUNT(DISTINCT pt.turma_id) as turmas'),
+                    DB::raw("STRING_AGG(DISTINCT NULLIF(t.nm_turma, ''), ', ' ORDER BY NULLIF(t.nm_turma, '')) as turmas_nomes"),
+                ]);
+
+            if ($escolas !== null && Schema::hasTable('pmieducar.turma')) {
+                $q->whereIn('pt.turma_id', function ($sub) use ($escolas, $ano): void {
+                    $sub->select('cod_turma')
+                        ->from('pmieducar.turma')
+                        ->where('ativo', 1)
+                        ->where('ano', $ano)
+                        ->whereIn('ref_ref_cod_escola', $escolas);
+                });
+            }
+
+            return $q->get()->map(static fn ($r): array => [
+                'servidor_id' => (int) $r->servidor_id,
+                'nome' => (string) ($r->nome ?: 'Servidor #'.$r->servidor_id),
+                'turmas' => (int) $r->turmas,
+                'turmas_nomes' => (string) ($r->turmas_nomes ?? ''),
+            ])->all();
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * @param  array{servidor_id:int,escola_id:int,cargo?:string,matricula?:string,data_admissao?:string,carga_horaria?:float|int|string,ano?:int,periodo?:string|int,hora_inicial?:string,hora_final?:string}  $dados
      * @return array{ok:bool,id:?int,mensagem:string}
      */
     public function criar(array $dados): array
@@ -96,36 +162,36 @@ final class LotacoesService
 
             $instituicao = $this->instituicaoId($escolaId);
             $dataAdmissao = $this->dataOuNulo($dados['data_admissao'] ?? null) ?? now()->toDateString();
+            $carga = $this->cargaParaIntervalo($dados['carga_horaria'] ?? 40);
 
             $payload = [
                 'ref_cod_servidor' => $servidorId,
                 'ref_cod_escola' => $escolaId,
                 'ref_ref_cod_instituicao' => $instituicao,
                 'data_admissao' => $dataAdmissao,
-                'carga_horaria' => isset($dados['carga_horaria']) ? (float) $dados['carga_horaria'] : 40.0,
+                'carga_horaria' => $carga,
                 'ativo' => 1,
                 'data_cadastro' => now(),
             ];
 
-            if (isset($dados['cargo']) && trim((string) $dados['cargo']) !== '') {
-                $payload['cargo'] = trim((string) $dados['cargo']);
-                $payload['funcao'] = $payload['cargo']; // coluna legada
-            }
-            if (isset($dados['matricula']) && trim((string) $dados['matricula']) !== '') {
-                $payload['matricula'] = trim((string) $dados['matricula']);
-            }
-            if (isset($dados['ano'])) {
+            if ($this->temColuna('pmieducar.servidor_alocacao', 'ano') && isset($dados['ano'])) {
                 $payload['ano'] = (int) $dados['ano'];
             }
-            if (isset($dados['periodo']) && trim((string) $dados['periodo']) !== '') {
-                $payload['periodo'] = trim((string) $dados['periodo']);
+
+            $periodo = $this->periodoParaSmallint($dados['periodo'] ?? null);
+            if ($periodo !== null && $this->temColuna('pmieducar.servidor_alocacao', 'periodo')) {
+                $payload['periodo'] = $periodo;
             }
-            if (isset($dados['hora_inicial']) && trim((string) $dados['hora_inicial']) !== '') {
-                $payload['hora_inicial'] = trim((string) $dados['hora_inicial']);
+
+            foreach (['hora_inicial', 'hora_final'] as $campo) {
+                if ($this->temColuna('pmieducar.servidor_alocacao', $campo)
+                    && isset($dados[$campo])
+                    && trim((string) $dados[$campo]) !== '') {
+                    $payload[$campo] = trim((string) $dados[$campo]);
+                }
             }
-            if (isset($dados['hora_final']) && trim((string) $dados['hora_final']) !== '') {
-                $payload['hora_final'] = trim((string) $dados['hora_final']);
-            }
+
+            // cargo/matricula não existem em servidor_alocacao no núcleo atual — ignora se enviados.
 
             $id = DB::table('pmieducar.servidor_alocacao')->insertGetId($payload, 'cod_servidor_alocacao');
 
@@ -136,7 +202,7 @@ final class LotacoesService
     }
 
     /**
-     * @param  array{cargo?:string,matricula?:string,carga_horaria?:float,periodo?:string,hora_inicial?:string,hora_final?:string}  $dados
+     * @param  array{cargo?:string,matricula?:string,carga_horaria?:float|int|string,periodo?:string|int,hora_inicial?:string,hora_final?:string}  $dados
      * @return array{ok:bool,mensagem:string}
      */
     public function atualizar(int $id, array $dados): array
@@ -158,24 +224,17 @@ final class LotacoesService
 
             $atualizacoes = [];
 
-            if (isset($dados['cargo'])) {
-                $atualizacoes['cargo'] = trim((string) $dados['cargo']);
-                $atualizacoes['funcao'] = $atualizacoes['cargo'];
-            }
-            if (isset($dados['matricula'])) {
-                $atualizacoes['matricula'] = trim((string) $dados['matricula']);
-            }
             if (isset($dados['carga_horaria'])) {
-                $atualizacoes['carga_horaria'] = (float) $dados['carga_horaria'];
+                $atualizacoes['carga_horaria'] = $this->cargaParaIntervalo($dados['carga_horaria']);
             }
-            if (isset($dados['periodo'])) {
-                $atualizacoes['periodo'] = trim((string) $dados['periodo']);
+            $periodo = $this->periodoParaSmallint($dados['periodo'] ?? null);
+            if ($periodo !== null && $this->temColuna('pmieducar.servidor_alocacao', 'periodo')) {
+                $atualizacoes['periodo'] = $periodo;
             }
-            if (isset($dados['hora_inicial'])) {
-                $atualizacoes['hora_inicial'] = trim((string) $dados['hora_inicial']);
-            }
-            if (isset($dados['hora_final'])) {
-                $atualizacoes['hora_final'] = trim((string) $dados['hora_final']);
+            foreach (['hora_inicial', 'hora_final'] as $campo) {
+                if (array_key_exists($campo, $dados) && $this->temColuna('pmieducar.servidor_alocacao', $campo)) {
+                    $atualizacoes[$campo] = trim((string) ($dados[$campo] ?? '')) ?: null;
+                }
             }
 
             if ($atualizacoes === []) {
@@ -193,8 +252,6 @@ final class LotacoesService
     }
 
     /**
-     * Encerrar lotação (data_saida=hoje, ativo=0).
-     *
      * @return array{ok:bool,mensagem:string}
      */
     public function encerrar(int $id): array
@@ -262,5 +319,69 @@ final class LotacoesService
         }
 
         return null;
+    }
+
+    private function temColuna(string $tabela, string $coluna): bool
+    {
+        try {
+            return Schema::hasColumn($tabela, $coluna);
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /** @return string intervalo PostgreSQL HH:MM:SS */
+    private function cargaParaIntervalo(mixed $valor): string
+    {
+        if (is_numeric($valor)) {
+            $h = max(1, min(60, (int) $valor));
+
+            return sprintf('%02d:00:00', $h);
+        }
+        $s = trim((string) $valor);
+        if (preg_match('/^\d{1,2}:\d{2}(:\d{2})?$/', $s)) {
+            return strlen($s) === 5 ? $s.':00' : $s;
+        }
+
+        return '40:00:00';
+    }
+
+    private function periodoParaSmallint(mixed $valor): ?int
+    {
+        if ($valor === null || $valor === '') {
+            return null;
+        }
+        if (is_numeric($valor)) {
+            return (int) $valor;
+        }
+        $map = [
+            'matutino' => 1,
+            'vespertino' => 2,
+            'noturno' => 3,
+            'integral' => 4,
+        ];
+        $k = mb_strtolower(trim((string) $valor));
+
+        return $map[$k] ?? null;
+    }
+
+    private static function formatarCarga(mixed $carga): ?string
+    {
+        if ($carga === null || $carga === '') {
+            return null;
+        }
+        $s = (string) $carga;
+        // "00:00:40" / "40:00:00" / DateInterval-like
+        if (preg_match('/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/', $s, $m)) {
+            $h = (int) $m[1];
+            $min = (int) $m[2];
+            if ($h === 0 && $min > 0) {
+                return $min.'h';
+            }
+
+            return $h.($min > 0 ? ':'.sprintf('%02d', $min) : '').'h';
+        }
+
+        return $s;
     }
 }

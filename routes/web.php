@@ -30,6 +30,7 @@ Route::prefix('rh-educacional')->name('rh.')->group(function (): void {
 
     // Lotações
     Route::get('/lotacoes', [LotacaoController::class, 'index'])->name('lotacoes');
+    Route::get('/docentes', [LotacaoController::class, 'docentes'])->name('docentes');
     Route::post('/lotacoes', [LotacaoController::class, 'store'])->name('lotacoes.store');
     Route::put('/lotacoes/{id}', [LotacaoController::class, 'update'])->whereNumber('id')->name('lotacoes.update');
     Route::post('/lotacoes/{id}/encerrar', [LotacaoController::class, 'encerrar'])->whereNumber('id')->name('lotacoes.encerrar');

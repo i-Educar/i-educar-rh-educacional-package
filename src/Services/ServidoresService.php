@@ -559,8 +559,6 @@ final class ServidoresService
                 ->select([
                     'a.cod_servidor_alocacao as id',
                     'j.fantasia as escola',
-                    'a.cargo',
-                    'a.matricula',
                     'a.data_admissao as inicio',
                     'a.data_saida as fim',
                     'a.carga_horaria as carga',
@@ -571,11 +569,11 @@ final class ServidoresService
             return $rows->map(static fn ($r): array => [
                 'id' => (int) $r->id,
                 'escola' => (string) ($r->escola ?? 'Escola'),
-                'cargo' => isset($r->cargo) && $r->cargo !== null ? (string) $r->cargo : null,
-                'matricula' => isset($r->matricula) && $r->matricula !== null ? (string) $r->matricula : null,
+                'cargo' => null,
+                'matricula' => null,
                 'inicio' => substr((string) ($r->inicio ?? ''), 0, 10),
                 'fim' => $r->fim ? substr((string) $r->fim, 0, 10) : null,
-                'carga' => $r->carga !== null ? (float) $r->carga : null,
+                'carga' => $r->carga !== null ? (string) $r->carga : null,
                 'ativo' => (bool) ($r->ativo ?? false),
             ])->all();
         } catch (Throwable) {

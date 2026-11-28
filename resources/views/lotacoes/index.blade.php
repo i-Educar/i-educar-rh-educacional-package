@@ -107,19 +107,11 @@
                     </select>
                 </label>
 
-                <label>Cargo / função *
-                    <input type="text" name="cargo" required placeholder="Ex.: Professor">
-                </label>
-
-                <label>Matrícula
-                    <input type="text" name="matricula">
-                </label>
-
                 <label>Data de admissão
                     <input type="date" name="data_admissao" value="{{ date('Y-m-d') }}">
                 </label>
 
-                <label>Carga horária *
+                <label>Carga horária (h) *
                     <input type="number" name="carga_horaria" min="1" max="60" value="40" required>
                 </label>
 
@@ -130,10 +122,10 @@
                 <label>Período
                     <select name="periodo">
                         <option value="">—</option>
-                        <option value="matutino">Matutino</option>
-                        <option value="vespertino">Vespertino</option>
-                        <option value="noturno">Noturno</option>
-                        <option value="integral">Integral</option>
+                        <option value="1">Matutino</option>
+                        <option value="2">Vespertino</option>
+                        <option value="3">Noturno</option>
+                        <option value="4">Integral</option>
                     </select>
                 </label>
 

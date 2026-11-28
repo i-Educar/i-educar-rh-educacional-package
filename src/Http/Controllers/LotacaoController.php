@@ -25,6 +25,19 @@ final class LotacaoController extends Controller
         ]);
     }
 
+    public function docentes(LotacoesService $svc): View
+    {
+        Acesso::exigir(Processos::LOTACOES);
+
+        $ano = (int) date('Y');
+        $docentes = $svc->listarDocentesEmTurma($ano);
+
+        return view('rh::lotacoes.docentes', [
+            'ano' => $ano,
+            'docentes' => $docentes,
+        ]);
+    }
+
     public function store(Request $request, LotacoesService $svc): RedirectResponse
     {
         Acesso::exigir(Processos::LOTACOES, 'gravar');
