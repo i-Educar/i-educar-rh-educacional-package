@@ -20,9 +20,7 @@
         'formatoPadrao' => 'pdf',
     ])
     @if($podeGravar)
-        <button type="button" class="botao" onclick="document.getElementById('modal-nova-lotacao').hidden=false">
-            <i class="fa fa-plus"></i> Nova lotação
-        </button>
+        <button type="button" class="botao icone" onclick="document.getElementById('modal-nova-lotacao').hidden=false" title="Nova lotação" aria-label="Nova lotação"><i aria-hidden="true" class="fa fa-plus"></i></button>
     @endif
 @endsection
 

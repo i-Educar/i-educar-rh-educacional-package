@@ -21,13 +21,11 @@
         'campoExtra' => ['q' => $busca ?? ''],
     ])
     @if($podeGravar)
-        <a href="{{ url('/rh-educacional/servidores/create') }}" class="botao">
-            <i class="fa fa-plus"></i> Novo servidor
-        </a>
+        <a href="{{ url('/rh-educacional/servidores/create') }}" class="botao icone" title="Novo servidor" aria-label="Novo servidor"><i aria-hidden="true" class="fa fa-plus"></i></a>
     @endif
     <form method="get" id="form-busca" style="display:flex;gap:8px">
         <input type="search" name="q" value="{{ $busca }}" placeholder="Buscar nome…" style="min-height:36px;padding:6px 10px;border:1px solid var(--linha);border-radius:8px;min-width:240px">
-        <button type="submit" class="botao claro"><i class="fa fa-search"></i></button>
+        <button type="submit" class="botao claro icone"><i aria-hidden="true" class="fa fa-search"></i></button>
     </form>
 @endsection
 

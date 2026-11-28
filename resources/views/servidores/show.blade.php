@@ -8,20 +8,14 @@
 
 @section('acoes-topo')
     @if($podeGravar)
-        <a href="{{ url('/rh-educacional/servidores/'.$servidor['id'].'/edit') }}" class="botao">
-            <i class="fa fa-edit"></i> Editar
-        </a>
+        <a href="{{ url('/rh-educacional/servidores/'.$servidor['id'].'/edit') }}" class="botao icone" title="Editar" aria-label="Editar"><i aria-hidden="true" class="fa fa-edit"></i></a>
         <form method="post" action="{{ url('/rh-educacional/servidores/'.$servidor['id']) }}" style="display:inline">
             @csrf
             @method('DELETE')
-            <button type="submit" class="botao claro" onclick="return confirm('Desativar este servidor? Esta ação marca ativo=0.')">
-                <i class="fa fa-ban"></i> Desativar
-            </button>
+            <button type="submit" class="botao claro icone" onclick="return confirm('Desativar este servidor? Esta ação marca ativo=0.')" title="Desativar" aria-label="Desativar"><i aria-hidden="true" class="fa fa-ban"></i></button>
         </form>
     @endif
-    <a href="{{ url('/rh-educacional/servidores') }}" class="botao claro">
-        <i class="fa fa-arrow-left"></i> Voltar
-    </a>
+    <a href="{{ url('/rh-educacional/servidores') }}" class="botao claro icone" title="Voltar" aria-label="Voltar"><i aria-hidden="true" class="fa fa-arrow-left"></i></a>
 @endsection
 
 @section('foco')

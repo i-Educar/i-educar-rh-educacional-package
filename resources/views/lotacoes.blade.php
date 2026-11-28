@@ -15,8 +15,8 @@
         ],
         'tituloModal' => 'Download — Lotações',
     ])
-    <a class="botao claro" href="{{ url('/rh-educacional/servidores') }}"><i class="fa fa-id-badge"></i> Servidores</a>
-    <a class="botao claro" href="{{ url('/horario-automatico') }}"><i class="fa fa-calendar"></i> Quadro de horários</a>
+    <a class="botao claro icone" href="{{ url('/rh-educacional/servidores') }}" title="Servidores" aria-label="Servidores"><i aria-hidden="true" class="fa fa-id-badge"></i></a>
+    <a class="botao claro icone" href="{{ url('/horario-automatico') }}" title="Quadro de horários" aria-label="Quadro de horários"><i aria-hidden="true" class="fa fa-calendar"></i></a>
 @endsection
 
 @section('conteudo')

@@ -7,8 +7,8 @@
 @section('lead', 'Movimentações temporárias — alinhadas ao TR 5.1.4.')
 
 @section('acoes-topo')
-    <a class="botao" href="{{ url('/rh-educacional/servidores') }}"><i class="fa fa-id-badge"></i> Servidores</a>
-    <a class="botao claro" href="{{ url('/contratacoes-temporarias') }}"><i class="fa fa-file-text-o"></i> Contratações</a>
+    <a class="botao icone" href="{{ url('/rh-educacional/servidores') }}" title="Servidores" aria-label="Servidores"><i aria-hidden="true" class="fa fa-id-badge"></i></a>
+    <a class="botao claro icone" href="{{ url('/contratacoes-temporarias') }}" title="Contratações" aria-label="Contratações"><i aria-hidden="true" class="fa fa-file-text-o"></i></a>
 @endsection
 
 @section('conteudo')

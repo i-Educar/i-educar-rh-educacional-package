@@ -7,9 +7,9 @@
 @section('lead', 'Servidores, lotação, quadro de horários, contratações e eventos — um único módulo.')
 
 @section('acoes-topo')
-    <a class="botao" href="{{ url('/rh-educacional/servidores') }}"><i class="fa fa-id-badge"></i> Servidores</a>
-    <a class="botao claro" href="{{ url('/rh-educacional/lotacoes') }}"><i class="fa fa-building"></i> Lotações</a>
-    <a class="botao claro" href="{{ url('/intranet/educar_unifica_pessoa.php') }}"><i class="fa fa-compress"></i> Unificar pessoas</a>
+    <a class="botao icone" href="{{ url('/rh-educacional/servidores') }}" title="Servidores" aria-label="Servidores"><i aria-hidden="true" class="fa fa-id-badge"></i></a>
+    <a class="botao claro icone" href="{{ url('/rh-educacional/lotacoes') }}" title="Lotações" aria-label="Lotações"><i aria-hidden="true" class="fa fa-building"></i></a>
+    <a class="botao claro icone" href="{{ url('/intranet/educar_unifica_pessoa.php') }}" title="Unificar pessoas" aria-label="Unificar pessoas"><i aria-hidden="true" class="fa fa-compress"></i></a>
 @endsection
 
 @section('foco')

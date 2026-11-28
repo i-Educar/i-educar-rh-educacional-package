@@ -19,17 +19,11 @@
         'leadModal' => 'Prefira CSV ou XLSX para listas grandes. PDF usa Dompdf e fica limitado a 100 registros para não travar o sistema.',
     ])
     @if(!empty($podeUnificar))
-        <a class="botao claro" href="{{ $urlUnificacao ?? url('/intranet/educar_unifica_pessoa.php') }}">
-            <i class="fa fa-compress"></i> Unificar pessoas
-        </a>
-        <a class="botao claro" href="{{ $urlHistoricoUnificacao ?? url('/unificacao-pessoa') }}" title="Histórico de unificações">
-            <i class="fa fa-history"></i>
-        </a>
+        <a class="botao claro icone" href="{{ $urlUnificacao ?? url('/intranet/educar_unifica_pessoa.php') }}" title="Unificar pessoas" aria-label="Unificar pessoas"><i aria-hidden="true" class="fa fa-compress"></i></a>
+        <a class="botao claro icone" href="{{ $urlHistoricoUnificacao ?? url('/unificacao-pessoa') }}" title="Histórico de unificações"><i aria-hidden="true" class="fa fa-history"></i></a>
     @endif
     @if($podeGravar)
-        <button type="button" class="botao" data-buriti-modal="modal-novo-servidor">
-            <i class="fa fa-plus"></i> Novo servidor
-        </button>
+        <button type="button" class="botao icone" data-buriti-modal="modal-novo-servidor" title="Novo servidor" aria-label="Novo servidor"><i aria-hidden="true" class="fa fa-plus"></i></button>
     @endif
     <form method="get" action="{{ url('/rh-educacional/servidores') }}" id="form-busca-servidores" class="form-busca-dinamica" style="display:flex;gap:8px;align-items:center" role="search">
         <input type="search" id="busca-servidores-q" name="q" value="{{ $busca }}" placeholder="Buscar nome…" autocomplete="off" aria-label="Buscar servidores por nome" style="min-height:36px;padding:6px 10px;border:1px solid var(--linha);border-radius:8px;min-width:min(240px,42vw)">

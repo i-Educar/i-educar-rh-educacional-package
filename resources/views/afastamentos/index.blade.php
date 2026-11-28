@@ -16,9 +16,7 @@
 
 @section('acoes-topo')
     @if($podeGravar)
-        <button type="button" class="botao" onclick="document.getElementById('modal-novo-afastamento').hidden=false">
-            <i class="fa fa-plus"></i> Registrar afastamento
-        </button>
+        <button type="button" class="botao icone" onclick="document.getElementById('modal-novo-afastamento').hidden=false" title="Registrar afastamento" aria-label="Registrar afastamento"><i aria-hidden="true" class="fa fa-plus"></i></button>
     @endif
 @endsection
 
