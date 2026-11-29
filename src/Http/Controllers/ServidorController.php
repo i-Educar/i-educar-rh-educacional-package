@@ -3,6 +3,7 @@
 namespace iEducar\Packages\BuritiRhEducacional\Http\Controllers;
 
 use iEducar\Packages\BuritiRhEducacional\Services\AnexoRhService;
+use iEducar\Packages\BuritiRhEducacional\Services\PerfisAcessoService;
 use iEducar\Packages\BuritiRhEducacional\Services\ServidoresService;
 use iEducar\Packages\BuritiRhEducacional\Support\Acesso;
 use iEducar\Packages\BuritiRhEducacional\Support\Processos;
@@ -13,18 +14,30 @@ use Illuminate\View\View;
 
 final class ServidorController extends Controller
 {
-    public function index(Request $request, ServidoresService $svc): View
+    public function index(Request $request, ServidoresService $svc, PerfisAcessoService $perfis): View
     {
         Acesso::exigir(Processos::CADASTRO_CORE);
 
-        $busca = (string) $request->query('q', '');
-        $servidores = $svc->listar(80, $busca);
+        $filtros = [
+            'q' => (string) $request->query('q', ''),
+            'perfil' => $request->filled('perfil') ? (int) $request->query('perfil') : null,
+            'escola_id' => $request->filled('escola_id') ? (int) $request->query('escola_id') : null,
+            'acesso' => (string) $request->query('acesso', ''),
+            'situacao' => (string) $request->query('situacao', 'ativos'),
+            'lotacao' => (string) $request->query('lotacao', ''),
+            'papel_temp' => (string) $request->query('papel_temp', ''),
+        ];
+
+        $servidores = $svc->listar(200, null, $filtros);
 
         return view('rh::servidores.index', [
             'servidores' => $servidores,
             'escolas' => $svc->escolasOpcoes(),
-            'busca' => $busca,
+            'tipos' => $perfis->tiposDisponiveis(),
+            'filtros' => $filtros,
+            'busca' => $filtros['q'],
             'podeGravar' => Acesso::permite(Processos::CADASTRO_CORE, 'gravar'),
+            'temPapeisTemporarios' => class_exists(\iEducar\Packages\BuritiPapeisTemporarios\Models\AtribuicaoPapel::class),
         ]);
     }
 
@@ -67,7 +80,7 @@ final class ServidorController extends Controller
             ->with($r['ok'] ? 'ok' : 'erro', $r['mensagem']);
     }
 
-    public function show(int $id, ServidoresService $svc, AnexoRhService $anexos): View|RedirectResponse
+    public function show(int $id, ServidoresService $svc, AnexoRhService $anexos, PerfisAcessoService $perfis): View|RedirectResponse
     {
         Acesso::exigir(Processos::CADASTRO_CORE);
 
@@ -80,8 +93,84 @@ final class ServidorController extends Controller
         return view('rh::servidores.show', [
             'servidor' => $r['servidor'],
             'anexos' => $anexos->listar($id),
+            'perfil' => $perfis->resumoDoServidor($id),
             'podeGravar' => Acesso::permite(Processos::CADASTRO_CORE, 'gravar'),
         ]);
+    }
+
+    public function perfil(int $id, ServidoresService $svc, PerfisAcessoService $perfis): View|RedirectResponse
+    {
+        Acesso::exigir(Processos::CADASTRO_CORE);
+
+        $r = $svc->detalhar($id);
+        if (! $r['ok']) {
+            return redirect('/rh-educacional/servidores')->with('erro', $r['mensagem']);
+        }
+
+        return view('rh::servidores.perfil', [
+            'servidor' => $r['servidor'],
+            'perfil' => $perfis->resumoDoServidor($id),
+            'tipos' => $perfis->tiposDisponiveis(),
+            'escolas' => $svc->escolasOpcoes(),
+            'podeGravar' => Acesso::permite(Processos::CADASTRO_CORE, 'gravar'),
+            'temPapeisTemporarios' => class_exists(\iEducar\Packages\BuritiPapeisTemporarios\Models\AtribuicaoPapel::class),
+            'urlUsuarioNucleo' => url('/intranet/educar_usuario_cad.php?ref_pessoa='.$id),
+            'urlUsuarioDetalhe' => url('/intranet/educar_usuario_det.php?ref_pessoa='.$id),
+        ]);
+    }
+
+    public function alterarPerfilBase(Request $request, int $id, PerfisAcessoService $perfis, ServidoresService $svc): RedirectResponse
+    {
+        Acesso::exigir(Processos::CADASTRO_CORE, 'gravar');
+
+        $r = $svc->detalhar($id);
+        if (! $r['ok']) {
+            return redirect('/rh-educacional/servidores')->with('erro', $r['mensagem']);
+        }
+
+        $dados = $request->validate([
+            'ref_cod_tipo_usuario' => 'required|integer|min:1',
+            'motivo' => 'nullable|string|max:500',
+        ]);
+
+        $res = $perfis->alterarPerfilBase(
+            $id,
+            (int) $dados['ref_cod_tipo_usuario'],
+            $dados['motivo'] ?? null,
+        );
+
+        return redirect('/rh-educacional/servidores/'.$id.'/perfil')
+            ->with($res['ok'] ? 'ok' : 'erro', $res['mensagem']);
+    }
+
+    public function concederPapelTemporario(Request $request, int $id, PerfisAcessoService $perfis, ServidoresService $svc): RedirectResponse
+    {
+        Acesso::exigir(Processos::CADASTRO_CORE, 'gravar');
+
+        $r = $svc->detalhar($id);
+        if (! $r['ok']) {
+            return redirect('/rh-educacional/servidores')->with('erro', $r['mensagem']);
+        }
+
+        $dados = $request->validate([
+            'ref_cod_tipo_usuario' => 'required|integer|min:1',
+            'inicio_em' => 'required|date',
+            'fim_em' => 'required|date|after:inicio_em',
+            'motivo' => 'nullable|string|max:500',
+            'ref_cod_escola' => 'nullable|integer|min:1',
+        ]);
+
+        $res = $perfis->concederPapelTemporario(
+            $id,
+            (int) $dados['ref_cod_tipo_usuario'],
+            (string) $dados['inicio_em'],
+            (string) $dados['fim_em'],
+            $dados['motivo'] ?? null,
+            isset($dados['ref_cod_escola']) ? (int) $dados['ref_cod_escola'] : null,
+        );
+
+        return redirect('/rh-educacional/servidores/'.$id.'/perfil')
+            ->with($res['ok'] ? 'ok' : 'erro', $res['mensagem']);
     }
 
     public function edit(int $id, ServidoresService $svc): View|RedirectResponse

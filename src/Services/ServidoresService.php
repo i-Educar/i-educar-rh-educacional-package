@@ -20,20 +20,39 @@ final class ServidoresService
     public const LIMITE_EXPORT_TABELA = 2000;
 
     /**
-     * @return list<array{id:int,nome:string,carga:?string,escola:?string,ativo:bool,matricula:?string,cargo:?string}>
+     * @param  array{
+     *   q?:?string,
+     *   perfil?:int|null,
+     *   escola_id?:int|null,
+     *   acesso?:?string,
+     *   situacao?:?string,
+     *   lotacao?:?string,
+     *   papel_temp?:?string
+     * }  $filtros
+     * @return list<array<string, mixed>>
      */
-    public function listar(int $limite = self::LIMITE_LISTA, ?string $busca = null): array
+    public function listar(int $limite = self::LIMITE_LISTA, ?string $busca = null, array $filtros = []): array
     {
+        if ($busca !== null && $busca !== '' && ! isset($filtros['q'])) {
+            $filtros['q'] = $busca;
+        }
+
         if (! NucleoTabela::existe('pmieducar.servidor')) {
-            return $this->demo($busca);
+            return $this->demo(isset($filtros['q']) ? (string) $filtros['q'] : null);
         }
 
         try {
             $escolas = Acesso::escolasDoUsuario();
+            $situacao = (string) ($filtros['situacao'] ?? 'ativos');
             $q = DB::table('pmieducar.servidor as s')
-                ->where('s.ativo', 1)
                 ->orderBy('s.cod_servidor')
                 ->limit(max(1, min(5000, $limite)));
+
+            if ($situacao === 'ativos') {
+                $q->where('s.ativo', 1);
+            } elseif ($situacao === 'inativos') {
+                $q->where('s.ativo', 0);
+            }
 
             if (NucleoTabela::existe('cadastro.pessoa')) {
                 $q->leftJoin('cadastro.pessoa as p', 'p.idpes', '=', 's.cod_servidor')
@@ -42,40 +61,135 @@ final class ServidoresService
                 $q->addSelect(DB::raw('s.cod_servidor::text as nome'));
             }
 
+            $temUsuario = NucleoTabela::existe('pmieducar.usuario');
+            $temTipo = NucleoTabela::existe('pmieducar.tipo_usuario');
+            $temFunc = NucleoTabela::existe('portal.funcionario');
+
+            if ($temUsuario) {
+                $q->leftJoin('pmieducar.usuario as u', 'u.cod_usuario', '=', 's.cod_servidor')
+                    ->addSelect([
+                        'u.cod_usuario as usuario_id',
+                        'u.ativo as usuario_ativo',
+                        'u.ref_cod_tipo_usuario as perfil_id',
+                    ]);
+            }
+            if ($temUsuario && $temTipo) {
+                $q->leftJoin('pmieducar.tipo_usuario as tu', 'tu.cod_tipo_usuario', '=', 'u.ref_cod_tipo_usuario')
+                    ->addSelect(['tu.nm_tipo as perfil_nome', 'tu.nivel as perfil_nivel']);
+            }
+            if ($temFunc) {
+                $q->leftJoin('portal.funcionario as f', 'f.ref_cod_pessoa_fj', '=', 's.cod_servidor')
+                    ->addSelect('f.matricula as login');
+            }
+
             $q->addSelect([
                 's.cod_servidor as id',
                 's.carga_horaria',
+                's.ativo as servidor_ativo',
             ]);
 
-            if (is_string($busca) && trim($busca) !== '' && NucleoTabela::existe('cadastro.pessoa')) {
-                $termo = trim($busca);
-                $q->where(function ($w) use ($termo): void {
+            $termo = trim((string) ($filtros['q'] ?? ''));
+            if ($termo !== '' && NucleoTabela::existe('cadastro.pessoa')) {
+                $q->where(function ($w) use ($termo, $temFunc): void {
                     $w->where('p.nome', 'ilike', '%'.$termo.'%');
                     if (ctype_digit($termo)) {
                         $w->orWhere('s.cod_servidor', (int) $termo);
                     }
+                    if ($temFunc) {
+                        $w->orWhere('f.matricula', 'ilike', '%'.$termo.'%');
+                    }
                 });
             }
+
+            $perfilFiltro = isset($filtros['perfil']) && $filtros['perfil'] !== '' && $filtros['perfil'] !== null
+                ? (int) $filtros['perfil']
+                : null;
+            if ($perfilFiltro !== null && $perfilFiltro > 0 && $temUsuario) {
+                $q->where('u.ref_cod_tipo_usuario', $perfilFiltro);
+            }
+
+            $acesso = (string) ($filtros['acesso'] ?? '');
+            if ($acesso === 'com_login' && $temUsuario) {
+                $q->whereNotNull('u.cod_usuario')->where('u.ativo', 1);
+            } elseif ($acesso === 'sem_login' && $temUsuario) {
+                $q->whereNull('u.cod_usuario');
+            } elseif ($acesso === 'login_inativo' && $temUsuario) {
+                $q->whereNotNull('u.cod_usuario')->where('u.ativo', 0);
+            }
+
+            $escolaFiltro = isset($filtros['escola_id']) && $filtros['escola_id'] !== '' && $filtros['escola_id'] !== null
+                ? (int) $filtros['escola_id']
+                : null;
 
             if ($escolas !== null) {
                 if ($escolas === [] || ! NucleoTabela::existe('pmieducar.servidor_alocacao')) {
                     return [];
                 }
-                $q->whereExists(function ($sub) use ($escolas): void {
+                $q->whereExists(function ($sub) use ($escolas, $escolaFiltro): void {
                     $sub->select(DB::raw(1))
                         ->from('pmieducar.servidor_alocacao as a')
                         ->whereColumn('a.ref_cod_servidor', 's.cod_servidor')
                         ->where('a.ativo', 1)
                         ->whereIn('a.ref_cod_escola', $escolas);
+                    if ($escolaFiltro !== null && $escolaFiltro > 0) {
+                        $sub->where('a.ref_cod_escola', $escolaFiltro);
+                    }
                 });
+            } elseif ($escolaFiltro !== null && $escolaFiltro > 0 && NucleoTabela::existe('pmieducar.servidor_alocacao')) {
+                $q->whereExists(function ($sub) use ($escolaFiltro): void {
+                    $sub->select(DB::raw(1))
+                        ->from('pmieducar.servidor_alocacao as a')
+                        ->whereColumn('a.ref_cod_servidor', 's.cod_servidor')
+                        ->where('a.ativo', 1)
+                        ->where('a.ref_cod_escola', $escolaFiltro);
+                });
+            }
+
+            $lotacao = (string) ($filtros['lotacao'] ?? '');
+            if ($lotacao === 'com' && NucleoTabela::existe('pmieducar.servidor_alocacao')) {
+                $q->whereExists(function ($sub): void {
+                    $sub->select(DB::raw(1))
+                        ->from('pmieducar.servidor_alocacao as a')
+                        ->whereColumn('a.ref_cod_servidor', 's.cod_servidor')
+                        ->where('a.ativo', 1);
+                });
+            } elseif ($lotacao === 'sem' && NucleoTabela::existe('pmieducar.servidor_alocacao')) {
+                $q->whereNotExists(function ($sub): void {
+                    $sub->select(DB::raw(1))
+                        ->from('pmieducar.servidor_alocacao as a')
+                        ->whereColumn('a.ref_cod_servidor', 's.cod_servidor')
+                        ->where('a.ativo', 1);
+                });
+            }
+
+            $papelTemp = (string) ($filtros['papel_temp'] ?? '');
+            if (in_array($papelTemp, ['com', 'sem'], true)
+                && NucleoTabela::existe('papeis_temporarios.atribuicao')) {
+                $exists = function ($sub): void {
+                    $sub->select(DB::raw(1))
+                        ->from('papeis_temporarios.atribuicao as pt')
+                        ->whereColumn('pt.cod_usuario', 's.cod_servidor')
+                        ->where('pt.ativo', true)
+                        ->where('pt.inicio_em', '<=', now())
+                        ->where(function ($w): void {
+                            $w->whereNull('pt.fim_em')->orWhere('pt.fim_em', '>=', now());
+                        });
+                };
+                if ($papelTemp === 'com') {
+                    $q->whereExists($exists);
+                } else {
+                    $q->whereNotExists($exists);
+                }
             }
 
             $rows = $q->get();
             $ids = $rows->pluck('id')->map(static fn ($id): int => (int) $id)->all();
             $escolasMap = $this->escolasPorServidores($ids);
+            $extrasMap = $this->contagemPapeisExtras($ids);
 
-            return $rows->map(function ($r) use ($escolasMap): array {
+            return $rows->map(function ($r) use ($escolasMap, $extrasMap): array {
                 $id = (int) $r->id;
+                $temUsuario = isset($r->usuario_id) && $r->usuario_id !== null;
 
                 return [
                     'id' => $id,
@@ -84,11 +198,51 @@ final class ServidoresService
                     'escola' => $escolasMap[$id]['escola'] ?? null,
                     'matricula' => $escolasMap[$id]['matricula'] ?? null,
                     'cargo' => $escolasMap[$id]['cargo'] ?? null,
-                    'ativo' => true,
+                    'ativo' => (bool) ($r->servidor_ativo ?? true),
+                    'tem_usuario' => $temUsuario,
+                    'usuario_ativo' => $temUsuario ? (bool) ($r->usuario_ativo ?? false) : null,
+                    'perfil_id' => isset($r->perfil_id) && $r->perfil_id !== null ? (int) $r->perfil_id : null,
+                    'perfil_nome' => isset($r->perfil_nome) && $r->perfil_nome !== null ? (string) $r->perfil_nome : null,
+                    'perfil_nivel' => isset($r->perfil_nivel) && $r->perfil_nivel !== null ? (int) $r->perfil_nivel : null,
+                    'login' => isset($r->login) && $r->login !== null && (string) $r->login !== '' ? (string) $r->login : null,
+                    'papeis_extras' => $extrasMap[$id] ?? 0,
                 ];
             })->all();
         } catch (Throwable) {
-            return $this->demo($busca);
+            return $this->demo(isset($filtros['q']) ? (string) $filtros['q'] : null);
+        }
+    }
+
+    /**
+     * @param  list<int>  $ids
+     * @return array<int, int>
+     */
+    private function contagemPapeisExtras(array $ids): array
+    {
+        if ($ids === [] || ! NucleoTabela::existe('papeis_temporarios.atribuicao')) {
+            return [];
+        }
+
+        try {
+            $rows = DB::table('papeis_temporarios.atribuicao')
+                ->whereIn('cod_usuario', $ids)
+                ->where('ativo', true)
+                ->where('inicio_em', '<=', now())
+                ->where(function ($w): void {
+                    $w->whereNull('fim_em')->orWhere('fim_em', '>=', now());
+                })
+                ->select('cod_usuario', DB::raw('count(*) as total'))
+                ->groupBy('cod_usuario')
+                ->get();
+
+            $map = [];
+            foreach ($rows as $r) {
+                $map[(int) $r->cod_usuario] = (int) $r->total;
+            }
+
+            return $map;
+        } catch (Throwable) {
+            return [];
         }
     }
 
@@ -775,14 +929,14 @@ final class ServidoresService
     }
 
     /**
-     * @return list<array{id:int,nome:string,carga:?string,escola:?string,ativo:bool,matricula:?string,cargo:?string}>
+     * @return list<array<string, mixed>>
      */
     private function demo(?string $busca): array
     {
         $lista = [
-            ['id' => 9001, 'nome' => 'Ana Paula Ferreira', 'carga' => '40', 'escola' => 'EMEF Centro', 'ativo' => true, 'matricula' => '1001', 'cargo' => 'Professor'],
-            ['id' => 9002, 'nome' => 'Carlos Mendes', 'carga' => '40', 'escola' => 'EMEF Norte', 'ativo' => true, 'matricula' => '1002', 'cargo' => 'Diretor'],
-            ['id' => 9003, 'nome' => 'Juliana Rocha', 'carga' => '20', 'escola' => 'EMEF Sul', 'ativo' => true, 'matricula' => '1003', 'cargo' => 'Professor'],
+            ['id' => 9001, 'nome' => 'Ana Paula Ferreira', 'carga' => '40', 'escola' => 'EMEF Centro', 'ativo' => true, 'matricula' => '1001', 'cargo' => 'Professor', 'tem_usuario' => true, 'usuario_ativo' => true, 'perfil_id' => 4, 'perfil_nome' => 'Professor', 'perfil_nivel' => 4, 'login' => '1001', 'papeis_extras' => 0],
+            ['id' => 9002, 'nome' => 'Carlos Mendes', 'carga' => '40', 'escola' => 'EMEF Norte', 'ativo' => true, 'matricula' => '1002', 'cargo' => 'Diretor', 'tem_usuario' => true, 'usuario_ativo' => true, 'perfil_id' => 2, 'perfil_nome' => 'Institucional', 'perfil_nivel' => 2, 'login' => '1002', 'papeis_extras' => 1],
+            ['id' => 9003, 'nome' => 'Juliana Rocha', 'carga' => '20', 'escola' => 'EMEF Sul', 'ativo' => true, 'matricula' => '1003', 'cargo' => 'Professor', 'tem_usuario' => false, 'usuario_ativo' => null, 'perfil_id' => null, 'perfil_nome' => null, 'perfil_nivel' => null, 'login' => null, 'papeis_extras' => 0],
         ];
         if ($busca === null || trim($busca) === '') {
             return $lista;

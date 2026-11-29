@@ -19,10 +19,13 @@ Route::prefix('rh-educacional')->name('rh.')->group(function (): void {
     Route::post('/servidores/exportar', [RhController::class, 'exportarServidores'])->name('servidores.exportar');
     Route::post('/lotacoes/exportar', [RhController::class, 'exportarLotacoes'])->name('lotacoes.exportar');
 
-    // Servidores (CRUD completo)
+    // Servidores (CRUD completo + perfis de acesso)
     Route::get('/servidores', [ServidorController::class, 'index'])->name('servidores');
     Route::get('/servidores/create', [ServidorController::class, 'create'])->name('servidores.create');
     Route::post('/servidores', [ServidorController::class, 'store'])->name('servidores.store');
+    Route::get('/servidores/{id}/perfil', [ServidorController::class, 'perfil'])->whereNumber('id')->name('servidores.perfil');
+    Route::post('/servidores/{id}/perfil', [ServidorController::class, 'alterarPerfilBase'])->whereNumber('id')->name('servidores.perfil.base');
+    Route::post('/servidores/{id}/perfil/temporario', [ServidorController::class, 'concederPapelTemporario'])->whereNumber('id')->name('servidores.perfil.temporario');
     Route::get('/servidores/{id}', [ServidorController::class, 'show'])->whereNumber('id')->name('servidores.show');
     Route::get('/servidores/{id}/edit', [ServidorController::class, 'edit'])->whereNumber('id')->name('servidores.edit');
     Route::put('/servidores/{id}', [ServidorController::class, 'update'])->whereNumber('id')->name('servidores.update');

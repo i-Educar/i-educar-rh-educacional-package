@@ -7,8 +7,9 @@
 @section('lead', 'Ficha funcional completa')
 
 @section('acoes-topo')
+    <a href="{{ url('/rh-educacional/servidores/'.$servidor['id'].'/perfil') }}" class="botao icone" title="Perfis de acesso" aria-label="Perfis de acesso"><i aria-hidden="true" class="fa fa-user-plus"></i></a>
     @if($podeGravar)
-        <a href="{{ url('/rh-educacional/servidores/'.$servidor['id'].'/edit') }}" class="botao icone" title="Editar" aria-label="Editar"><i aria-hidden="true" class="fa fa-edit"></i></a>
+        <a href="{{ url('/rh-educacional/servidores/'.$servidor['id'].'/edit') }}" class="botao claro icone" title="Editar" aria-label="Editar"><i aria-hidden="true" class="fa fa-edit"></i></a>
         <form method="post" action="{{ url('/rh-educacional/servidores/'.$servidor['id']) }}" style="display:inline">
             @csrf
             @method('DELETE')
@@ -55,6 +56,22 @@
 
         <dt><strong>Cadastro</strong></dt>
         <dd>@dataAbs($servidor['data_cadastro'])</dd>
+
+        @if(!empty($perfil))
+            <dt><strong>Perfil de acesso</strong></dt>
+            <dd>
+                @if(!empty($perfil['tem_usuario']))
+                    {{ $perfil['perfil_nome'] ?? '—' }}
+                    @if(($perfil['extras'] ?? []) !== [])
+                        <span class="badge warn">+{{ count($perfil['extras']) }} temporário(s)</span>
+                    @endif
+                    · <a href="{{ url('/rh-educacional/servidores/'.$servidor['id'].'/perfil') }}">gerenciar</a>
+                @else
+                    <span style="color:var(--suave)">sem usuário</span>
+                    · <a href="{{ url('/rh-educacional/servidores/'.$servidor['id'].'/perfil') }}">criar / vincular</a>
+                @endif
+            </dd>
+        @endif
     </dl>
 </div>
 
