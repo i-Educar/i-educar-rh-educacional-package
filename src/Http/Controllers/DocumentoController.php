@@ -18,7 +18,21 @@ final class DocumentoController extends Controller
 
         $tipo = (string) $request->input('tipo', 'vinculo');
         $formato = (string) $request->input('formato', 'pdf');
+        $cargos = $svc->cargosAssinatura();
+        $regras = [];
+        foreach (array_keys($cargos) as $idx) {
+            $regras['signer_'.$idx] = 'required|integer|min:1';
+        }
+        $dados = $request->validate($regras);
+        $selecoes = [];
+        foreach (array_keys($cargos) as $idx) {
+            $selecoes[$idx] = $dados['signer_'.$idx] ?? null;
+        }
+        $assinaturas = $svc->assinaturasSelecionadas($selecoes);
+        if (count($assinaturas) !== count($cargos)) {
+            return redirect()->back()->withInput()->with('erro', 'Informe quem assina em cada posição antes de gerar o documento.');
+        }
 
-        return $svc->emitir($servidorId, $tipo, $formato);
+        return $svc->emitir($servidorId, $tipo, $formato, $assinaturas);
     }
 }

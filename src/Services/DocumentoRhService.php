@@ -4,6 +4,7 @@ namespace iEducar\Packages\BuritiRhEducacional\Services;
 
 use iEducar\Packages\BuritiRhEducacional\Support\CargaHoraria;
 use iEducar\Packages\BuritiRhEducacional\Support\NucleoTabela;
+use iEducar\Packages\BuritiRhEducacional\Support\Processos;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
@@ -14,12 +15,119 @@ use Throwable;
  */
 final class DocumentoRhService
 {
+    /** @return list<string> */
+    public function cargosAssinatura(): array
+    {
+        $cargos = array_values(array_filter(array_map(
+            static fn ($v): string => trim((string) $v),
+            (array) config('exportacao.institucional.cargos_assinatura', [])
+        )));
+
+        return $cargos !== [] ? $cargos : ['Responsável'];
+    }
+
+    /**
+     * @return list<array{id:int,nome:string,login:?string,perfil:?string,rotulo:string}>
+     */
+    public function signatariosDisponiveis(): array
+    {
+        if (! NucleoTabela::existe('pmieducar.usuario')) {
+            return [];
+        }
+
+        try {
+            $menus = DB::table('menus')
+                ->whereIn('process', [Processos::DOCUMENTOS, Processos::CADASTRO_CORE])
+                ->pluck('id')
+                ->map(static fn ($id): int => (int) $id)
+                ->filter(static fn (int $id): bool => $id > 0)
+                ->values()
+                ->all();
+
+            $q = DB::table('pmieducar.usuario as u')
+                ->join('pmieducar.tipo_usuario as t', 't.cod_tipo_usuario', '=', 'u.ref_cod_tipo_usuario')
+                ->leftJoin('cadastro.pessoa as p', 'p.idpes', '=', 'u.cod_usuario')
+                ->leftJoin('portal.funcionario as f', 'f.ref_cod_pessoa_fj', '=', 'u.cod_usuario')
+                ->where('u.ativo', 1)
+                ->where('t.ativo', 1)
+                ->select([
+                    'u.cod_usuario as id',
+                    'p.nome',
+                    'f.matricula',
+                    't.nm_tipo as perfil',
+                ])
+                ->orderBy('p.nome');
+
+            if ($menus !== []) {
+                $q->join('pmieducar.menu_tipo_usuario as mtu', function ($join) use ($menus): void {
+                    $join->on('mtu.ref_cod_tipo_usuario', '=', 'u.ref_cod_tipo_usuario')
+                        ->whereIn('mtu.menu_id', $menus)
+                        ->where('mtu.visualiza', 1);
+                });
+            }
+
+            return $q->distinct()->get()->map(static function ($r): array {
+                $nome = trim((string) ($r->nome ?? 'Servidor'));
+                $login = trim((string) ($r->matricula ?? '')) ?: null;
+                $perfil = trim((string) ($r->perfil ?? '')) ?: null;
+                $rotulo = $nome;
+                if ($login !== null) {
+                    $rotulo .= ' · '.$login;
+                }
+                if ($perfil !== null) {
+                    $rotulo .= ' · '.$perfil;
+                }
+
+                return [
+                    'id' => (int) $r->id,
+                    'nome' => $nome,
+                    'login' => $login,
+                    'perfil' => $perfil,
+                    'rotulo' => $rotulo,
+                ];
+            })->all();
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * @param  array<int,int|string|null>  $selecoes
+     * @return list<array{nome:string,cargo:string,user_id:int,login:?string}>
+     */
+    public function assinaturasSelecionadas(array $selecoes): array
+    {
+        $cargos = $this->cargosAssinatura();
+        $opcoes = [];
+        foreach ($this->signatariosDisponiveis() as $row) {
+            $opcoes[(int) $row['id']] = $row;
+        }
+
+        $out = [];
+        foreach ($cargos as $idx => $cargo) {
+            $rawId = $selecoes[$idx] ?? null;
+            $id = (int) $rawId;
+            if ($id <= 0 || ! isset($opcoes[$id])) {
+                continue;
+            }
+            $sel = $opcoes[$id];
+            $out[] = [
+                'nome' => (string) $sel['nome'],
+                'cargo' => $cargo,
+                'user_id' => $id,
+                'login' => $sel['login'] !== null ? (string) $sel['login'] : null,
+            ];
+        }
+
+        return $out;
+    }
+
     /**
      * Emitir documento do servidor.
      *
      * @param  string  $tipo  'vinculo'|'lotacao'|'afastamento'|'ficha'
      */
-    public function emitir(int $servidorId, string $tipo, string $formato = 'pdf'): Response|RedirectResponse
+    public function emitir(int $servidorId, string $tipo, string $formato = 'pdf', ?array $assinaturas = null): Response|RedirectResponse
     {
         try {
             if (! NucleoTabela::existe('pmieducar.servidor')) {
@@ -41,10 +149,10 @@ final class DocumentoRhService
             $cpf = $servidor->cpf ? $this->formatarCpf((string) $servidor->cpf) : '—';
 
             return match ($tipo) {
-                'vinculo' => $this->declaracaoVinculo($servidor, $nome, $cpf, $formato),
-                'lotacao' => $this->comprovanteLotacao($servidor, $nome, $cpf, $formato),
-                'afastamento' => $this->declaracaoAfastamento($servidor, $nome, $cpf, $formato),
-                'ficha' => $this->fichaFuncional($servidor, $nome, $cpf, $formato),
+                'vinculo' => $this->declaracaoVinculo($servidor, $nome, $cpf, $formato, $assinaturas),
+                'lotacao' => $this->comprovanteLotacao($servidor, $nome, $cpf, $formato, $assinaturas),
+                'afastamento' => $this->declaracaoAfastamento($servidor, $nome, $cpf, $formato, $assinaturas),
+                'ficha' => $this->fichaFuncional($servidor, $nome, $cpf, $formato, $assinaturas),
                 default => response('Tipo de documento inválido.', 400),
             };
         } catch (Throwable $e) {
@@ -52,7 +160,7 @@ final class DocumentoRhService
         }
     }
 
-    private function declaracaoVinculo(object $servidor, string $nome, string $cpf, string $formato): Response|RedirectResponse
+    private function declaracaoVinculo(object $servidor, string $nome, string $cpf, string $formato, ?array $assinaturas = null): Response|RedirectResponse
     {
         $linhas = [
             ['Campo', 'Valor'],
@@ -72,10 +180,12 @@ final class DocumentoRhService
             'Documento oficial emitido pela Secretaria Municipal de Educação',
             null,
             'declaracao-vinculo-'.$servidor->id,
+            true,
+            $assinaturas,
         );
     }
 
-    private function comprovanteLotacao(object $servidor, string $nome, string $cpf, string $formato): Response|RedirectResponse
+    private function comprovanteLotacao(object $servidor, string $nome, string $cpf, string $formato, ?array $assinaturas = null): Response|RedirectResponse
     {
         $lotacoes = [];
         if (NucleoTabela::existe('pmieducar.servidor_alocacao')) {
@@ -114,10 +224,12 @@ final class DocumentoRhService
             'Documento oficial emitido pela Secretaria Municipal de Educação',
             null,
             'comprovante-lotacao-'.$servidor->id,
+            true,
+            $assinaturas,
         );
     }
 
-    private function declaracaoAfastamento(object $servidor, string $nome, string $cpf, string $formato): Response|RedirectResponse
+    private function declaracaoAfastamento(object $servidor, string $nome, string $cpf, string $formato, ?array $assinaturas = null): Response|RedirectResponse
     {
         $afastamentos = [];
         if (NucleoTabela::existe('pmieducar.servidor_afastamento')) {
@@ -156,10 +268,12 @@ final class DocumentoRhService
             'Documento oficial emitido pela Secretaria Municipal de Educação',
             null,
             'declaracao-afastamento-'.$servidor->id,
+            true,
+            $assinaturas,
         );
     }
 
-    private function fichaFuncional(object $servidor, string $nome, string $cpf, string $formato): Response|RedirectResponse
+    private function fichaFuncional(object $servidor, string $nome, string $cpf, string $formato, ?array $assinaturas = null): Response|RedirectResponse
     {
         $linhas = [
             ['Campo', 'Valor'],
@@ -203,6 +317,8 @@ final class DocumentoRhService
             'Documento oficial emitido pela Secretaria Municipal de Educação',
             null,
             'ficha-funcional-'.$servidor->id,
+            true,
+            $assinaturas,
         );
     }
 

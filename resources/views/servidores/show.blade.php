@@ -221,59 +221,54 @@
         'icone' => 'fa-file-pdf-o',
         'cor' => '#7f1d1d',
     ])
-    <p style="color:var(--suave);margin-bottom:12px">Escolha o tipo e baixe o PDF.</p>
-    <div class="atalhos">
-        <form method="post" action="{{ url('/rh-educacional/servidores/'.$servidor['id'].'/documentos') }}" style="margin:0">
-            @csrf
-            <input type="hidden" name="tipo" value="vinculo">
-            <input type="hidden" name="formato" value="pdf">
-            <button type="submit" class="botao claro" style="display:flex;align-items:center;gap:8px;width:100%;justify-content:flex-start">
-                <i class="fa fa-file-pdf-o" style="font-size:1.5rem;color:var(--cor)"></i>
-                <div style="text-align:left">
-                    <strong>Declaração de vínculo</strong>
-                    <small style="display:block;font-weight:400">Atesta vínculo funcional ativo</small>
-                </div>
-            </button>
-        </form>
-
-        <form method="post" action="{{ url('/rh-educacional/servidores/'.$servidor['id'].'/documentos') }}" style="margin:0">
-            @csrf
-            <input type="hidden" name="tipo" value="lotacao">
-            <input type="hidden" name="formato" value="pdf">
-            <button type="submit" class="botao claro" style="display:flex;align-items:center;gap:8px;width:100%;justify-content:flex-start">
-                <i class="fa fa-building" style="font-size:1.5rem;color:var(--cor)"></i>
-                <div style="text-align:left">
-                    <strong>Comprovante de lotação</strong>
-                    <small style="display:block;font-weight:400">Lista lotações ativas</small>
-                </div>
-            </button>
-        </form>
-
-        <form method="post" action="{{ url('/rh-educacional/servidores/'.$servidor['id'].'/documentos') }}" style="margin:0">
-            @csrf
-            <input type="hidden" name="tipo" value="afastamento">
-            <input type="hidden" name="formato" value="pdf">
-            <button type="submit" class="botao claro" style="display:flex;align-items:center;gap:8px;width:100%;justify-content:flex-start">
-                <i class="fa fa-calendar-times-o" style="font-size:1.5rem;color:var(--cor)"></i>
-                <div style="text-align:left">
-                    <strong>Declaração de afastamento</strong>
-                    <small style="display:block;font-weight:400">Histórico de licenças</small>
-                </div>
-            </button>
-        </form>
-
-        <form method="post" action="{{ url('/rh-educacional/servidores/'.$servidor['id'].'/documentos') }}" style="margin:0">
-            @csrf
-            <input type="hidden" name="tipo" value="ficha">
-            <input type="hidden" name="formato" value="pdf">
-            <button type="submit" class="botao claro" style="display:flex;align-items:center;gap:8px;width:100%;justify-content:flex-start">
-                <i class="fa fa-id-card-o" style="font-size:1.5rem;color:var(--cor)"></i>
-                <div style="text-align:left">
-                    <strong>Ficha funcional resumida</strong>
-                    <small style="display:block;font-weight:400">Dados + histórico completo</small>
-                </div>
-            </button>
-        </form>
+    @php
+        $documentosCargos = $documentosCargos ?? [];
+        $documentosAssinantes = $documentosAssinantes ?? [];
+        $tiposDocumento = [
+            'vinculo' => ['icone' => 'fa-file-pdf-o', 'titulo' => 'Declaração de vínculo', 'descricao' => 'Atesta vínculo funcional ativo'],
+            'lotacao' => ['icone' => 'fa-building', 'titulo' => 'Comprovante de lotação', 'descricao' => 'Lista lotações ativas'],
+            'afastamento' => ['icone' => 'fa-calendar-times-o', 'titulo' => 'Declaração de afastamento', 'descricao' => 'Histórico de licenças'],
+            'ficha' => ['icone' => 'fa-id-card-o', 'titulo' => 'Ficha funcional resumida', 'descricao' => 'Dados + histórico completo'],
+        ];
+    @endphp
+    <p style="color:var(--suave);margin-bottom:8px">Escolha o documento e defina explicitamente quem assina cada posição antes de gerar o PDF.</p>
+    <div style="margin:0 0 12px;padding:10px 12px;border:1px solid var(--linha);border-radius:12px;background:#f8fafc;">
+        <strong style="display:block;margin-bottom:4px">Assinantes elegíveis</strong>
+        <small style="color:var(--suave)">A lista abaixo mostra servidores com acesso ao módulo de documentos/RH. Cada cargo de assinatura precisa ser vinculado a um servidor.</small>
+        <div style="margin-top:8px;display:grid;gap:4px;">
+            @forelse($documentosAssinantes as $assinante)
+                <div style="font-size:.92rem">{{ $assinante['rotulo'] }}</div>
+            @empty
+                <div style="color:#b91c1c;font-size:.92rem">Nenhum servidor com acesso ao módulo foi encontrado.</div>
+            @endforelse
+        </div>
     </div>
+    <form method="post" action="{{ url('/rh-educacional/servidores/'.$servidor['id'].'/documentos') }}" class="form-grid">
+        @csrf
+        <input type="hidden" name="formato" value="pdf">
+        <label class="col-wide">Documento
+            <select name="tipo" required>
+                @foreach($tiposDocumento as $valor => $meta)
+                    <option value="{{ $valor }}">{{ $meta['titulo'] }} — {{ $meta['descricao'] }}</option>
+                @endforeach
+            </select>
+        </label>
+        @foreach($documentosCargos as $idx => $cargo)
+            <label>{{ $cargo }}
+                <select name="signer_{{ $idx }}" required>
+                    <option value="">Selecione quem assina</option>
+                    @foreach($documentosAssinantes as $assinante)
+                        <option value="{{ $assinante['id'] }}">{{ $assinante['rotulo'] }}</option>
+                    @endforeach
+                </select>
+            </label>
+        @endforeach
+        <div class="col-wide" style="display:flex;justify-content:flex-end;align-items:center;gap:10px">
+            <small style="color:var(--suave);margin-right:auto">O documento só é emitido e enviado à fila de assinaturas depois que todas as posições forem definidas.</small>
+            <button type="submit" class="botao" @if($documentosAssinantes === []) disabled @endif>
+                <i class="fa fa-file-pdf-o"></i> Gerar documento oficial
+            </button>
+        </div>
+    </form>
 </div>
 @endsection

@@ -3,6 +3,7 @@
 namespace iEducar\Packages\BuritiRhEducacional\Http\Controllers;
 
 use iEducar\Packages\BuritiRhEducacional\Services\AnexoRhService;
+use iEducar\Packages\BuritiRhEducacional\Services\DocumentoRhService;
 use iEducar\Packages\BuritiRhEducacional\Services\PerfisAcessoService;
 use iEducar\Packages\BuritiRhEducacional\Services\ServidoresService;
 use iEducar\Packages\BuritiRhEducacional\Support\Acesso;
@@ -80,7 +81,7 @@ final class ServidorController extends Controller
             ->with($r['ok'] ? 'ok' : 'erro', $r['mensagem']);
     }
 
-    public function show(int $id, ServidoresService $svc, AnexoRhService $anexos, PerfisAcessoService $perfis): View|RedirectResponse
+    public function show(int $id, ServidoresService $svc, AnexoRhService $anexos, PerfisAcessoService $perfis, DocumentoRhService $documentos): View|RedirectResponse
     {
         Acesso::exigir(Processos::CADASTRO_CORE);
 
@@ -95,6 +96,8 @@ final class ServidorController extends Controller
             'anexos' => $anexos->listar($id),
             'perfil' => $perfis->resumoDoServidor($id),
             'podeGravar' => Acesso::permite(Processos::CADASTRO_CORE, 'gravar'),
+            'documentosCargos' => $documentos->cargosAssinatura(),
+            'documentosAssinantes' => $documentos->signatariosDisponiveis(),
         ]);
     }
 
