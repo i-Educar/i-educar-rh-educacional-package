@@ -208,27 +208,17 @@ final class PerfisAcessoService
         }
 
         try {
-            $inicioC = Carbon::parse($inicio)->startOfDay();
-            $fimC = Carbon::parse($fim)->endOfDay();
-            if ($fimC->lte($inicioC)) {
-                return ['ok' => false, 'mensagem' => 'A data final precisa ser depois do início.'];
-            }
-
-            \iEducar\Packages\BuritiPapeisTemporarios\Models\AtribuicaoPapel::query()->create([
+            app(\iEducar\Packages\BuritiPapeisTemporarios\Services\PapeisTemporarios::class)->criar([
                 'cod_usuario' => $codUsuario,
                 'ref_cod_tipo_usuario' => $perfilExtraId,
                 'ref_cod_escola' => $escolaId,
-                'inicio_em' => $inicioC,
-                'fim_em' => $fimC,
+                'inicio_em' => $inicio,
+                'fim_em' => $fim,
                 'motivo' => $motivo,
                 'observacao' => null,
-                'ativo' => true,
-                'criado_por' => Acesso::usuarioId(),
-            ]);
+            ], Acesso::usuarioId());
 
-            if (class_exists(\iEducar\Packages\BuritiPapeisTemporarios\Services\PapeisTemporarios::class)) {
-                \iEducar\Packages\BuritiPapeisTemporarios\Services\PapeisTemporarios::limparCache($codUsuario);
-            }
+            $fimC = Carbon::parse($fim)->endOfDay();
 
             $this->registrarHistorico(
                 $codUsuario,

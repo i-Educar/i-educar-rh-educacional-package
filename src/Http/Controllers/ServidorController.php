@@ -158,7 +158,7 @@ final class ServidorController extends Controller
         $dados = $request->validate([
             'ref_cod_tipo_usuario' => 'required|integer|min:1',
             'inicio_em' => 'required|date',
-            'fim_em' => 'required|date|after:inicio_em',
+            'fim_em' => 'required|date',
             'motivo' => 'nullable|string|max:500',
             'ref_cod_escola' => 'nullable|integer|min:1',
         ]);
