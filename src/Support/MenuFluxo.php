@@ -36,6 +36,7 @@ final class MenuFluxo
                     $item('painel', 'Painel RH', '/rh-educacional', 'fa-th-large'),
                     $item('documentos', 'Documentos', '/rh-educacional/servidores', 'fa-file-pdf-o'),
                     $item('horario', 'Quadro de horários', '/horario-automatico', 'fa-calendar'),
+                    $item('papeis', 'Papéis temporários', '/papeis-temporarios', 'fa-user-plus'),
                     $item('contratacoes', 'Contratações (ACT)', '/contratacoes-temporarias', 'fa-file-text-o'),
                     $item('eventos', 'Eventos e formação', '/eventos-formacao', 'fa-graduation-cap'),
                 ]),

@@ -152,6 +152,7 @@ final class Acesso
             'cessoes' => self::permite(Processos::CESSOES),
             'unificacao' => self::permite(Processos::UNIFICACAO) || self::permite(Processos::CADASTRO_CORE),
             'horario' => self::permite(Processos::HORARIO),
+            'papeis' => self::permite(Processos::PAPEIS),
             'contratacoes' => self::permite(Processos::CONTRATACOES),
             'eventos' => self::permite(Processos::EVENTOS),
             'integracoes' => self::permite(Processos::INTEGRACOES) && (self::isAdmin() || self::isInstitucional()),

@@ -14,7 +14,7 @@ final class Identidade
 
     public const NOME = 'RH educacional';
 
-    public const DESCRICAO = 'Servidores, lotação, quadro de horários e contratações';
+    public const DESCRICAO = 'Servidores, lotação, quadro de horários, papéis temporários e contratações';
 
     /** @return array{cor:string,destaque:string,clara:string,icone:string,nome:string,descricao:string} */
     public static function tokens(): array

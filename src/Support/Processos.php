@@ -30,6 +30,8 @@ final class Processos
 
     public const int DOCUMENTOS = 883012;
 
+    public const int PAPEIS = 883013;
+
     /** @return list<int> */
     public static function todos(): array
     {
@@ -47,6 +49,7 @@ final class Processos
             self::UNIFICACAO,
             self::AFASTAMENTOS,
             self::DOCUMENTOS,
+            self::PAPEIS,
         ];
     }
 
@@ -67,6 +70,7 @@ final class Processos
             self::UNIFICACAO => 'Unificação de pessoas',
             self::AFASTAMENTOS => 'Afastamentos e licenças',
             self::DOCUMENTOS => 'Documentos e declarações',
+            self::PAPEIS => 'Papéis temporários',
         ];
     }
 }

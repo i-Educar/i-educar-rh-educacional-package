@@ -9,13 +9,14 @@ return [
     ],
 
     /*
-    | Quando true, horário / ACT / eventos usam o menu lateral do RH
+    | Quando true, horário / papéis / ACT / eventos usam o menu lateral do RH
     | (integração transparente como submenus).
     */
     'agregar_submodulos' => (bool) env('RH_AGREGAR_SUBMODULOS', true),
 
     'links' => [
         'horario' => '/horario-automatico',
+        'papeis' => '/papeis-temporarios',
         'contratacoes' => '/contratacoes-temporarias',
         'eventos' => '/eventos-formacao',
         'turmas_core' => '/intranet/educar_turma_lst.php',

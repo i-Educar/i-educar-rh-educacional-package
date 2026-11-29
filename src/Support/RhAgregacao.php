@@ -3,7 +3,7 @@
 namespace iEducar\Packages\BuritiRhEducacional\Support;
 
 /**
- * Integra horário / ACT / eventos como submenus do RH (menu lateral compartilhado).
+ * Integra horário / papéis / ACT / eventos como submenus do RH (menu lateral compartilhado).
  */
 final class RhAgregacao
 {

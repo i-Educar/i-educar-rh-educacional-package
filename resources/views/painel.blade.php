@@ -4,7 +4,7 @@
 @section('migalha', 'Painel RH')
 @section('titulo-tela', 'RH educacional')
 @section('icone-tela', 'fa-users')
-@section('lead', 'Servidores, lotação, quadro de horários, contratações e eventos — um único módulo.')
+@section('lead', 'Servidores, lotação, quadro de horários, papéis temporários, contratações e eventos — um único módulo.')
 
 @section('acoes-topo')
     <a class="botao icone" href="{{ url('/rh-educacional/servidores') }}" title="Servidores" aria-label="Servidores"><i aria-hidden="true" class="fa fa-id-badge"></i></a>

@@ -79,6 +79,7 @@ final class PainelRh
             ['chave' => 'cessoes', 'titulo' => 'Cessões / substituições', 'texto' => 'Movimentações temporárias.', 'url' => '/rh-educacional/cessoes', 'icone' => 'fa-exchange'],
             ['chave' => 'unificacao', 'titulo' => 'Unificação de pessoas', 'texto' => 'Junta cadastros duplicados no núcleo i-Educar.', 'url' => '/intranet/educar_unifica_pessoa.php', 'icone' => 'fa-compress'],
             ['chave' => 'horario', 'titulo' => 'Quadro de horários', 'texto' => 'Grade e publicação (TR 5.11).', 'url' => '/horario-automatico', 'icone' => 'fa-calendar'],
+            ['chave' => 'papeis', 'titulo' => 'Papéis temporários', 'texto' => 'Acúmulo de perfis por prazo.', 'url' => '/papeis-temporarios', 'icone' => 'fa-user-plus'],
             ['chave' => 'contratacoes', 'titulo' => 'Contratações (ACT)', 'texto' => 'Processos seletivos (TR 5.15).', 'url' => '/contratacoes-temporarias', 'icone' => 'fa-file-text-o'],
             ['chave' => 'eventos', 'titulo' => 'Eventos e formação', 'texto' => 'Capacitação da rede (TR 5.12).', 'url' => '/eventos-formacao', 'icone' => 'fa-graduation-cap'],
         ];
