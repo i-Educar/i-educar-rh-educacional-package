@@ -213,17 +213,18 @@
 </div>
 
 <div class="bloco">
-    <h2><i class="fa fa-file-pdf-o"></i> Documentos disponíveis</h2>
+    <h2><i class="fa fa-file-pdf-o"></i> Documentos oficiais</h2>
     @include('rh::partials.aviso-regra', [
-        'titulo' => 'Emissão institucional',
-        'texto' => 'Gera PDF com cabeçalho/QR pela Exportação unificada (declaração de vínculo, lotação, afastamento e ficha).',
-        'impacto' => 'Documento oficial para protocolo interno; não altera cadastro.',
-        'icone' => 'fa-file-pdf-o',
+        'titulo' => 'Emissão com fila de assinaturas',
+        'texto' => 'Após informar os responsáveis, o documento entra em emissão e só fica disponível para download quando todas as assinaturas forem concluídas.',
+        'impacto' => 'Não há PDF final imediato; o pedido fica em /assinatura-digital até o ciclo fechar.',
+        'icone' => 'fa-pencil-square-o',
         'cor' => '#7f1d1d',
     ])
     @php
         $documentosCargos = $documentosCargos ?? [];
         $documentosAssinantes = $documentosAssinantes ?? [];
+        $documentosEmissao = $documentosEmissao ?? [];
         $tiposDocumento = [
             'vinculo' => ['icone' => 'fa-file-pdf-o', 'titulo' => 'Declaração de vínculo', 'descricao' => 'Atesta vínculo funcional ativo'],
             'lotacao' => ['icone' => 'fa-building', 'titulo' => 'Comprovante de lotação', 'descricao' => 'Lista lotações ativas'],
@@ -231,10 +232,52 @@
             'ficha' => ['icone' => 'fa-id-card-o', 'titulo' => 'Ficha funcional resumida', 'descricao' => 'Dados + histórico completo'],
         ];
     @endphp
-    <p style="color:var(--suave);margin-bottom:8px">Escolha o documento e defina explicitamente quem assina cada posição antes de gerar o PDF.</p>
+
+    <h3 style="margin:4px 0 8px;font-size:1rem"><i class="fa fa-hourglass-half"></i> Documentos em emissão / emitidos</h3>
+    @if(count($documentosEmissao) > 0)
+        <div class="tabela-wrap" style="margin-bottom:16px">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Pedido</th>
+                        <th>Documento</th>
+                        <th>Status</th>
+                        <th>Criado</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($documentosEmissao as $doc)
+                        <tr>
+                            <td>#{{ $doc['id'] }}</td>
+                            <td>{{ $doc['titulo'] }}</td>
+                            <td>
+                                @if($doc['pode_baixar'])
+                                    <span class="badge ok">{{ $doc['status_rotulo'] }}</span>
+                                @else
+                                    <span class="badge warn">{{ $doc['status_rotulo'] }}</span>
+                                @endif
+                            </td>
+                            <td>{{ $doc['criado_em'] ?? '—' }}</td>
+                            <td style="white-space:nowrap">
+                                <a class="botao sm claro" href="{{ $doc['url'] }}"><i class="fa fa-external-link"></i> Acompanhar</a>
+                                @if($doc['pode_baixar'])
+                                    <a class="botao sm" href="{{ url('/assinatura-digital/pedidos/'.$doc['id'].'/baixar') }}"><i class="fa fa-download"></i> PDF</a>
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @else
+        <p style="color:var(--suave);font-style:italic;margin-bottom:16px">Nenhum documento em emissão para este servidor.</p>
+    @endif
+
+    <p style="color:var(--suave);margin-bottom:8px">Escolha o documento e defina quem assina cada posição. O sistema envia à fila; o PDF final só aparece depois das assinaturas.</p>
     <div style="margin:0 0 12px;padding:10px 12px;border:1px solid var(--linha);border-radius:12px;background:#f8fafc;">
         <strong style="display:block;margin-bottom:4px">Assinantes elegíveis</strong>
-        <small style="color:var(--suave)">A lista abaixo mostra servidores com acesso ao módulo de documentos/RH. Cada cargo de assinatura precisa ser vinculado a um servidor.</small>
+        <small style="color:var(--suave)">Servidores com acesso ao módulo de documentos/RH. Cada cargo precisa de um responsável.</small>
         <div style="margin-top:8px;display:grid;gap:4px;">
             @forelse($documentosAssinantes as $assinante)
                 <div style="font-size:.92rem">{{ $assinante['rotulo'] }}</div>
@@ -264,9 +307,9 @@
             </label>
         @endforeach
         <div class="col-wide" style="display:flex;justify-content:flex-end;align-items:center;gap:10px">
-            <small style="color:var(--suave);margin-right:auto">O documento só é emitido e enviado à fila de assinaturas depois que todas as posições forem definidas.</small>
+            <small style="color:var(--suave);margin-right:auto">Envia à fila de assinaturas. O PDF oficial não é liberado nesta etapa.</small>
             <button type="submit" class="botao" @if($documentosAssinantes === []) disabled @endif>
-                <i class="fa fa-file-pdf-o"></i> Gerar documento oficial
+                <i class="fa fa-send"></i> Enviar para assinatura
             </button>
         </div>
     </form>

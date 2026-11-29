@@ -98,6 +98,7 @@ final class ServidorController extends Controller
             'podeGravar' => Acesso::permite(Processos::CADASTRO_CORE, 'gravar'),
             'documentosCargos' => $documentos->cargosAssinatura(),
             'documentosAssinantes' => $documentos->signatariosDisponiveis(),
+            'documentosEmissao' => $documentos->documentosDoServidor($id),
         ]);
     }
 

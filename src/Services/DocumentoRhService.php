@@ -182,6 +182,7 @@ final class DocumentoRhService
             'declaracao-vinculo-'.$servidor->id,
             true,
             $assinaturas,
+            $this->metaAssinaturaRh((int) $servidor->id, 'vinculo'),
         );
     }
 
@@ -226,6 +227,7 @@ final class DocumentoRhService
             'comprovante-lotacao-'.$servidor->id,
             true,
             $assinaturas,
+            $this->metaAssinaturaRh((int) $servidor->id, 'lotacao'),
         );
     }
 
@@ -270,6 +272,7 @@ final class DocumentoRhService
             'declaracao-afastamento-'.$servidor->id,
             true,
             $assinaturas,
+            $this->metaAssinaturaRh((int) $servidor->id, 'afastamento'),
         );
     }
 
@@ -319,7 +322,91 @@ final class DocumentoRhService
             'ficha-funcional-'.$servidor->id,
             true,
             $assinaturas,
+            $this->metaAssinaturaRh((int) $servidor->id, 'ficha'),
         );
+    }
+
+    /**
+     * @return list<array{
+     *   id:int,
+     *   titulo:string,
+     *   status:string,
+     *   status_rotulo:string,
+     *   tipo:?string,
+     *   criado_em:?string,
+     *   assinado_em:?string,
+     *   url:string,
+     *   pode_baixar:bool
+     * }>
+     */
+    public function documentosDoServidor(int $servidorId, int $limite = 20): array
+    {
+        if ($servidorId <= 0 || ! NucleoTabela::existe('assinatura_digital.pedido')) {
+            return [];
+        }
+
+        try {
+            $rows = DB::table('assinatura_digital.pedido')
+                ->where(function ($q) use ($servidorId): void {
+                    $q->whereRaw("(meta->>'servidor_id') = ?", [(string) $servidorId])
+                        ->orWhereRaw("(meta->>'rh_servidor_id') = ?", [(string) $servidorId]);
+                })
+                ->orderByDesc('id')
+                ->limit($limite)
+                ->get([
+                    'id',
+                    'titulo',
+                    'status',
+                    'meta',
+                    'created_at',
+                    'assinado_em',
+                ]);
+        } catch (Throwable) {
+            return [];
+        }
+
+        return $rows->map(static function ($r): array {
+            $meta = [];
+            if (is_string($r->meta ?? null) && $r->meta !== '') {
+                $decoded = json_decode($r->meta, true);
+                $meta = is_array($decoded) ? $decoded : [];
+            } elseif (is_array($r->meta ?? null)) {
+                $meta = $r->meta;
+            }
+
+            $status = mb_strtolower(trim((string) ($r->status ?? 'aguardando')));
+            $podeBaixar = $status === 'assinado';
+            $rotulo = match ($status) {
+                'assinado' => 'Assinado — disponível',
+                'parcial' => 'Em emissão — assinaturas parciais',
+                'aguardando', '' => 'Em emissão — aguardando assinaturas',
+                default => 'Em emissão — '.$status,
+            };
+
+            return [
+                'id' => (int) $r->id,
+                'titulo' => (string) ($r->titulo ?? 'Documento'),
+                'status' => $status !== '' ? $status : 'aguardando',
+                'status_rotulo' => $rotulo,
+                'tipo' => isset($meta['tipo_documento_rh']) ? (string) $meta['tipo_documento_rh'] : null,
+                'criado_em' => $r->created_at ? substr((string) $r->created_at, 0, 19) : null,
+                'assinado_em' => $r->assinado_em ? substr((string) $r->assinado_em, 0, 19) : null,
+                'url' => url('/assinatura-digital/pedidos/'.(int) $r->id),
+                'pode_baixar' => $podeBaixar,
+            ];
+        })->all();
+    }
+
+    /** @return array<string,mixed> */
+    private function metaAssinaturaRh(int $servidorId, string $tipo): array
+    {
+        return [
+            'servidor_id' => $servidorId,
+            'rh_servidor_id' => $servidorId,
+            'tipo_documento_rh' => $tipo,
+            'status_documento' => 'Em emissão',
+            'origem' => 'rh_educacional',
+        ];
     }
 
     private function formatarCpf(string $cpf): string
