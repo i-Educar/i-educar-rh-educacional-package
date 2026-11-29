@@ -34,7 +34,8 @@ final class MenuFluxo
                 'nome' => 'Operação',
                 'itens' => $filtrar([
                     $item('painel', 'Painel RH', '/rh-educacional', 'fa-th-large'),
-                    $item('documentos', 'Documentos', '/rh-educacional/servidores', 'fa-file-pdf-o'),
+                    // Atalho: emissão fica na ficha do servidor (?destino=documentos na lista).
+                    $item('documentos', 'Documentos', '/rh-educacional/servidores?destino=documentos', 'fa-file-pdf-o'),
                     $item('horario', 'Quadro de horários', '/horario-automatico', 'fa-calendar'),
                     $item('papeis', 'Papéis temporários', '/papeis-temporarios', 'fa-user-plus'),
                     $item('contratacoes', 'Contratações (ACT)', '/contratacoes-temporarias', 'fa-file-text-o'),
@@ -54,5 +55,27 @@ final class MenuFluxo
                 ]),
             ],
         ], static fn (array $g): bool => $g['itens'] !== []));
+    }
+
+    /** Marca só o item mais específico — Painel não fica ativo em toda subrota. */
+    public static function itemAtivo(string $chave, string $url): bool
+    {
+        $req = request();
+        $path = parse_url($url, PHP_URL_PATH) ?: $url;
+        $path = ltrim((string) $path, '/');
+
+        return match ($chave) {
+            'painel' => $req->is('rh-educacional'),
+            'documentos' => $req->is('rh-educacional/servidores')
+                && $req->query('destino') === 'documentos',
+            'servidores' => ($req->is('rh-educacional/servidores') || $req->is('rh-educacional/servidores/*'))
+                && $req->query('destino') !== 'documentos',
+            'horario' => $req->is('horario-automatico', 'horario-automatico/*'),
+            'papeis' => $req->is('papeis-temporarios', 'papeis-temporarios/*'),
+            'contratacoes' => $req->is('contratacoes-temporarias', 'contratacoes-temporarias/*'),
+            'eventos' => $req->is('eventos-formacao', 'eventos-formacao/*'),
+            'unificacao' => $req->is('intranet/educar_unifica_pessoa.php'),
+            default => $path !== '' && ($req->is($path) || $req->is($path.'/*')),
+        };
     }
 }

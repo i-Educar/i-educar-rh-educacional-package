@@ -49,7 +49,7 @@
         <dd>@soData($servidor['data_nasc'])</dd>
 
         <dt><strong>Carga horária</strong></dt>
-        <dd>{{ $servidor['carga_horaria'] ?? '—' }}h semanais</dd>
+        <dd>{{ \iEducar\Packages\BuritiRhEducacional\Support\CargaHoraria::semanalRotulo($servidor['carga_horaria'] ?? null) }}</dd>
 
         <dt><strong>Situação</strong></dt>
         <dd><span class="badge {{ $servidor['ativo'] ? 'ok' : 'fail' }}">{{ $servidor['ativo'] ? 'Ativo' : 'Inativo' }}</span></dd>
@@ -99,7 +99,7 @@
                             <td>{{ $lot['matricula'] ?? '—' }}</td>
                             <td>@soData($lot['inicio'])</td>
                             <td>@soData($lot['fim'])</td>
-                            <td>{{ $lot['carga'] ?? '—' }}h</td>
+                            <td>{{ $lot['carga'] ?? '—' }}</td>
                             <td><span class="badge {{ $lot['ativo'] ? 'ok' : 'warn' }}">{{ $lot['ativo'] ? 'Ativa' : 'Encerrada' }}</span></td>
                         </tr>
                     @endforeach

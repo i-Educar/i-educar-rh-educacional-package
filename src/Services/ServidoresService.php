@@ -3,6 +3,7 @@
 namespace iEducar\Packages\BuritiRhEducacional\Services;
 
 use iEducar\Packages\BuritiRhEducacional\Support\Acesso;
+use iEducar\Packages\BuritiRhEducacional\Support\CargaHoraria;
 use iEducar\Packages\BuritiRhEducacional\Support\NucleoTabela;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -194,7 +195,7 @@ final class ServidoresService
                 return [
                     'id' => $id,
                     'nome' => (string) ($r->nome ?: 'Servidor #'.$id),
-                    'carga' => $r->carga_horaria !== null ? (string) $r->carga_horaria : null,
+                    'carga' => CargaHoraria::semanal($r->carga_horaria),
                     'escola' => $escolasMap[$id]['escola'] ?? null,
                     'matricula' => $escolasMap[$id]['matricula'] ?? null,
                     'cargo' => $escolasMap[$id]['cargo'] ?? null,
@@ -727,7 +728,7 @@ final class ServidoresService
                 'matricula' => null,
                 'inicio' => substr((string) ($r->inicio ?? ''), 0, 10),
                 'fim' => $r->fim ? substr((string) $r->fim, 0, 10) : null,
-                'carga' => $r->carga !== null ? (string) $r->carga : null,
+                'carga' => CargaHoraria::intervalo($r->carga),
                 'ativo' => (bool) ($r->ativo ?? false),
             ])->all();
         } catch (Throwable) {

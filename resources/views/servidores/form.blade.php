@@ -58,7 +58,7 @@
         </label>
 
         <label>Carga horária (horas/semana) {{ !$servidor ? '*' : '' }}
-            <input type="number" name="carga" min="1" max="60" value="{{ $servidor['carga_horaria'] ?? 40 }}" {{ !$servidor ? 'required' : '' }}>
+            <input type="number" name="carga" min="1" max="60" value="{{ isset($servidor['carga_horaria']) ? (int) round((float) $servidor['carga_horaria']) : 40 }}" {{ !$servidor ? 'required' : '' }}>
         </label>
 
         @if(!$servidor)

@@ -77,7 +77,7 @@ final class LotacoesService
                 'matricula' => isset($r->matricula) && $r->matricula !== null && $r->matricula !== '' ? (string) $r->matricula : null,
                 'inicio' => substr((string) ($r->inicio ?? ''), 0, 10),
                 'fim' => $r->fim ? substr((string) $r->fim, 0, 10) : null,
-                'carga' => self::formatarCarga($r->carga ?? null),
+                'carga' => \iEducar\Packages\BuritiRhEducacional\Support\CargaHoraria::intervalo($r->carga ?? null),
                 'ativo' => (bool) ($r->ativo ?? false),
             ])->all();
         } catch (Throwable) {
@@ -365,23 +365,4 @@ final class LotacoesService
         return $map[$k] ?? null;
     }
 
-    private static function formatarCarga(mixed $carga): ?string
-    {
-        if ($carga === null || $carga === '') {
-            return null;
-        }
-        $s = (string) $carga;
-        // "00:00:40" / "40:00:00" / DateInterval-like
-        if (preg_match('/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/', $s, $m)) {
-            $h = (int) $m[1];
-            $min = (int) $m[2];
-            if ($h === 0 && $min > 0) {
-                return $min.'h';
-            }
-
-            return $h.($min > 0 ? ':'.sprintf('%02d', $min) : '').'h';
-        }
-
-        return $s;
-    }
 }

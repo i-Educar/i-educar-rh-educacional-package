@@ -53,7 +53,7 @@
                         <td>{{ $lot['matricula'] ?? '—' }}</td>
                         <td>@soData($lot['inicio'])</td>
                         <td>@soData($lot['fim'])</td>
-                        <td>{{ $lot['carga'] ?? '—' }}h</td>
+                        <td>{{ $lot['carga'] ?? '—' }}</td>
                         <td><span class="badge {{ $lot['ativo'] ? 'ok' : 'warn' }}">{{ $lot['ativo'] ? 'Ativa' : 'Encerrada' }}</span></td>
                         @if($podeGravar)
                             <td>

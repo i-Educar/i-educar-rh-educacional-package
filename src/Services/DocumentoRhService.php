@@ -2,6 +2,7 @@
 
 namespace iEducar\Packages\BuritiRhEducacional\Services;
 
+use iEducar\Packages\BuritiRhEducacional\Support\CargaHoraria;
 use iEducar\Packages\BuritiRhEducacional\Support\NucleoTabela;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -58,7 +59,7 @@ final class DocumentoRhService
             ['Nome completo', $nome],
             ['CPF', $cpf],
             ['Vínculo', 'Servidor ativo da rede municipal'],
-            ['Carga horária', ($servidor->carga_horaria ?? '—').' horas semanais'],
+            ['Carga horária', CargaHoraria::semanalRotulo($servidor->carga_horaria ?? null)],
             ['Situação', 'Ativo'],
         ];
 
@@ -165,7 +166,7 @@ final class DocumentoRhService
             ['ID funcional', (string) $servidor->id],
             ['Nome completo', $nome],
             ['CPF', $cpf],
-            ['Carga horária', ($servidor->carga_horaria ?? '—').' horas semanais'],
+            ['Carga horária', CargaHoraria::semanalRotulo($servidor->carga_horaria ?? null)],
             ['Situação', 'Ativo'],
         ];
 

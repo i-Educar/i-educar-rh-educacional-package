@@ -80,10 +80,17 @@
                 <div class="modulo-nome">{{ $grupo['nome'] }}</div>
                 @foreach($grupo['itens'] as $item)
                     @php
-                        $path = ltrim($item['url'], '/');
-                        $ativo = request()->is($path) || request()->is($path.'/*');
+                        $ativo = \iEducar\Packages\BuritiRhEducacional\Support\MenuFluxo::itemAtivo(
+                            (string) ($item['chave'] ?? ''),
+                            (string) ($item['url'] ?? ''),
+                        );
+                        $parts = parse_url((string) $item['url']);
+                        $href = url($parts['path'] ?? $item['url']);
+                        if (! empty($parts['query'])) {
+                            $href .= '?'.$parts['query'];
+                        }
                     @endphp
-                    <a href="{{ url($item['url']) }}" class="@if($ativo) ativo @endif">
+                    <a href="{{ $href }}" class="@if($ativo) ativo @endif">
                         <i class="fa {{ $item['icone'] }}"></i> {{ $item['rotulo'] }}
                     </a>
                 @endforeach
