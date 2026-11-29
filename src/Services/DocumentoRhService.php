@@ -406,6 +406,7 @@ final class DocumentoRhService
             'tipo_documento_rh' => $tipo,
             'status_documento' => 'Em emissão',
             'origem' => 'rh_educacional',
+            'assinar_imediatamente' => false,
         ];
     }
 
