@@ -1,9 +1,9 @@
 {
   "package": "i-educar-rh-educacional-package",
   "composer": "buriti/i-educar-rh-educacional-package",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "sha": "pending",
   "full_sha": "pending",
-  "deployed_at": "2026-11-29T13:38:14Z",
+  "deployed_at": "2026-11-29T17:47:09Z",
   "source": "github-actions"
 }
