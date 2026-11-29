@@ -1,7 +1,7 @@
 {
     "name": "buriti/i-educar-rh-educacional-package",
     "description": "RH educacional Laguna (TR 5.1 + 5.11 + 5.15) — módulo completo: servidores, lotações, afastamentos, documentos, anexos e integrações no i-Educar 2.12.",
-    "version": "0.2.8",
+    "version": "0.2.9",
     "type": "library",
     "license": "GPL-2.0-or-later",
     "keywords": [
